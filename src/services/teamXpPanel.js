@@ -359,7 +359,7 @@ async function handleButton(interaction) {
     return interaction.showModal(settingsModal(panel));
   }
   if (parsed.action === 'forecast') {
-    return interaction.update(forecastPayload(panel));
+    return interaction.reply({ ...forecastPayload(panel), flags: MessageFlags.Ephemeral });
   }
   if (parsed.action === 'stats') {
     return interaction.update(statsPayload(panel));

@@ -597,7 +597,8 @@ sengaja diabaikan.
 Jika kartu menampilkan progres XP (`Lvl 83 [6,602,130/47,459,321]`), reaksi
 **📊** menampilkan panel statistik ephemeral, bukan langsung mengimpor tim.
 Panel berisi sisa XP tiap pet, multiplier level, perkiraan battle, dan tombol
-**Impor**, **Prediksi**, **Pengaturan**, serta **Info**.
+**Impor**, **Prediksi**, **Pengaturan**, serta **Info**. Tombol **Prediksi**
+menampilkan forecast sebagai balasan ephemeral terpisah.
 
 Tombol **Pengaturan** membuka form berisi `Battle per hari (1-5760)`,
 `Rata-rata XP/hunt`, `Bonus XP Llumi (%)`, `Peluang seri (%)`, dan

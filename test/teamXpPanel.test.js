@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 let tempDir;
+const { MessageFlags } = require('discord.js');
 const panelModule = require('../src/services/teamXpPanel');
 beforeEach(() => {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'team-xp-panel-'));
@@ -54,6 +55,21 @@ test('tombol prediksi hanya bisa dipakai pemilik panel', async () => {
   });
   assert.match(replyPayload.content, /milik orang lain/);
   assert.equal(updated, false);
+});
+
+test('tombol prediksi pemilik mengirim tampilan ephemeral', async () => {
+  const panel = panelModule.createPanel('user-owner', parsedTeam());
+  let replyPayload = null;
+  let updated = false;
+  await panelModule.handleButton({
+    customId: `xp_panel:${panel.id}:forecast`,
+    user: { id: 'user-owner' },
+    reply: async payload => { replyPayload = payload; },
+    update: async () => { updated = true; },
+  });
+  assert.equal(updated, false);
+  assert.equal(replyPayload.flags, MessageFlags.Ephemeral);
+  assert.match(replyPayload.embeds[0].data.title, /Prediksi Level/);
 });
 
 test('modal pengaturan memuat lima field yang diminta', () => {
