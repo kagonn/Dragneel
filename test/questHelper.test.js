@@ -87,6 +87,19 @@ test('panel menampilkan quest, progres, dan command salin', () => {
   assert.doesNotMatch(text, /Minta teman/);
 });
 
+
+test('panel menyembunyikan Action saat dinonaktifkan', () => {
+  store.setChannel('guild-1', 'quest-channel');
+  store.upsertCard('guild-1', 'quest-channel', OWNER, 'msg-1', [{
+    type: 'action', text: 'Minta teman gunakan command aksi ke kamu 4x', target: 4, progress: 0, command: `lucy hug ${OWNER}`,
+  }]);
+  const payload = helper.panelPayload('guild-1', 'quest-channel');
+  const container = payload.components[0].toJSON();
+  const text = container.components.filter(c => c.type === 10).map(c => c.content).join('\n');
+  assert.doesNotMatch(text, /Aksi/);
+  assert.match(text, /Belum ada quest sosial/);
+});
+
 test('bantuan yang cocok menambah progres semua quest tipe yang sama dan memberi reaksi', async () => {
   store.setChannel('guild-1', 'quest-channel');
   store.upsertCard('guild-1', 'quest-channel', OWNER, 'msg-1', helper.parseQuestMessage(questMessage()).quests);
@@ -136,7 +149,7 @@ test('bantuan salah tidak menambah progres', async () => {
 
 
 
-test('command aksi Lucy memakai daftar aksi dan menambah progres Action', async () => {
+test('command aksi Lucy dikenali parser tetapi tidak dihitung saat dinonaktifkan', async () => {
   store.setChannel('guild-1', 'quest-channel');
   store.upsertCard('guild-1', 'quest-channel', OWNER, 'msg-1', [{
     type: 'action', text: 'Minta teman gunakan command aksi ke kamu 4x', target: 4, progress: 0, command: `lucy hug ${OWNER}`,
@@ -152,9 +165,9 @@ test('command aksi Lucy memakai daftar aksi dan menambah progres Action', async 
     content: `lucy kill ${OWNER}`,
     react: async emoji => { reactions.push(emoji); },
   };
-  assert.equal(await helper.handleMessage(message), true);
-  assert.deepEqual(reactions, [helper.UP1]);
-  assert.equal(store.getGuild('guild-1').quests[OWNER].quests[0].progress, 1);
+  assert.equal(await helper.handleMessage(message), false);
+  assert.deepEqual(reactions, []);
+  assert.equal(store.getGuild('guild-1').quests[OWNER].quests[0].progress, 0);
 });
 
 test('cooldown Pray dan Curse 5 menit per helper', () => {

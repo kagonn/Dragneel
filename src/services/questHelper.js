@@ -15,7 +15,9 @@ const TYPES = Object.freeze({
   action: { label: 'Aksi', emoji: '🤗', command: 'hug' },
   cookie: { label: 'Cookie', emoji: '🍪', command: 'cookie' },
 });
-const TYPE_ORDER = ['pray', 'curse', 'action', 'cookie'];
+// Action dinonaktifkan sementara. Parser tetap menyimpan datanya supaya
+// revisi berikutnya tidak kehilangan quest yang sudah terbaca.
+const TYPE_ORDER = ['pray', 'curse', 'cookie'];
 const ACTION_COMMANDS = new Set([
   'bite', 'boop', 'cuddle', 'fuck', 'greet', 'handholding', 'highfive', 'hold',
   'hug', 'kill', 'kiss', 'lick', 'nom', 'pat', 'pats', 'poke', 'punch', 'sex',
@@ -235,7 +237,7 @@ function helpEmbed() {
       '`dquest set channel` — jadikan channel ini channel quest (admin/developer)',
       '',
       'Pray/Curse/Cookie dihitung dari balasan sukses Lucy.',
-      'Action dihitung dari command user seperti `lucy hug <userId>`, `lucy kill <userId>`, dan aksi lain.',
+      'Action sementara dinonaktifkan.',
     ].join('\n'));
 }
 
@@ -339,7 +341,7 @@ async function handleHelp(message) {
   const cfg = store.getGuild(message.guildId);
   if (!cfg.channelId || cfg.channelId !== message.channelId) return false;
   const command = parseHelpCommand(message.content);
-  if (!command || command.type !== 'action' || command.targetId === message.author?.id) return false;
+  if (!command || !TYPE_ORDER.includes(command.type) || command.targetId === message.author?.id) return false;
   const result = store.increment(message.guildId, message.channelId, command.targetId, command.type, message.author.id);
   if (!result.changed) return false;
   try { await message.react(UP1); } catch { /* reaksi opsional */ }

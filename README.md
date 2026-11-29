@@ -671,7 +671,8 @@ berguna untuk memeriksa format setelah pesan Lucy diedit.
 
 Fitur sosial untuk channel quest Lucy. Dragneel membaca kartu **Log Quest**
 Lucy, menyimpan quest sosial **Pray, Curse, Aksi, dan Cookie**, lalu menampilkan
-panel bantuan di channel quest.
+panel bantuan di channel quest. **Action sementara dinonaktifkan** dari panel dan
+penghitungan bantuan; datanya tetap disimpan untuk revisi.
 
 ```text
 dquest
@@ -686,10 +687,10 @@ dquest set channel
 - Quest yang sudah selesai tidak disimpan.
 - Bantuan Pray/Curse/Cookie dihitung setelah balasan sukses Lucy yang memuat
   actor dan target, bukan dari command user saja. Setiap bantuan sah mendapat
-  reaksi `<:Up1:1576467795854758080>`. Action masih memakai command user sampai
-  format balasan Action Lucy dipetakan.
-- Cooldown bantuan: Pray/Curse 5 menit, Aksi 5 detik, Cookie 1 kali per hari
-  WIB (reset pukul 00.00).
+  reaksi `<:Up1:1576467795854758080>`. Action sementara tidak ditampilkan dan
+  tidak dihitung.
+- Cooldown bantuan: Pray/Curse 5 menit, Cookie 1 kali per hari WIB (reset
+  pukul 00.00).
 - `dquest top` menampilkan leaderboard helper.
 
 Data disimpan di `data/quest-helper.json` per guild. Quest hanya dibaca dari
