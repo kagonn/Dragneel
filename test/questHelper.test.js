@@ -122,6 +122,19 @@ test('cooldown Pray dan Curse 5 menit per helper', () => {
   assert.equal(store.increment('guild-1', 'quest-channel', OWNER, 'pray', HELPER, start + 5 * 60 * 1000).changed, 1);
 });
 
+
+test('helper berbeda ke target yang sama tetap dihitung', () => {
+  store.setChannel('guild-1', 'quest-channel');
+  store.upsertCard('guild-1', 'quest-channel', OWNER, 'msg-1', [{
+    type: 'pray', text: 'Minta teman berdoa untukmu 10 kali!', target: 10, progress: 0, command: `lucy pray ${OWNER}`,
+  }]);
+  const now = Date.UTC(2026, 0, 1, 0, 0);
+  assert.equal(store.increment('guild-1', 'quest-channel', OWNER, 'pray', 'helper-a', now).changed, 1);
+  assert.equal(store.increment('guild-1', 'quest-channel', OWNER, 'pray', 'helper-b', now + 1000).changed, 1);
+  assert.equal(store.increment('guild-1', 'quest-channel', OWNER, 'pray', 'helper-c', now + 2000).changed, 1);
+  assert.equal(store.getGuild('guild-1').quests[OWNER].quests[0].progress, 3);
+});
+
 test('cooldown Aksi 5 detik per helper', () => {
   store.setChannel('guild-1', 'quest-channel');
   store.upsertCard('guild-1', 'quest-channel', OWNER, 'msg-1', [{
