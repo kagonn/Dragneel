@@ -1,6 +1,8 @@
 // Quest Helper: membaca kartu Log Quest Lucy, menyimpan quest sosial, dan
 // menampilkan panel bantuan per channel.
-const { EmbedBuilder, MessageFlags, TextDisplayBuilder } = require('discord.js');
+const {
+  ContainerBuilder, EmbedBuilder, MessageFlags, SeparatorBuilder, TextDisplayBuilder,
+} = require('discord.js');
 const { getGuildSettings, DEFAULT_PREFIX } = require('../utils/storage');
 const { isAdmin, isDeveloper } = require('../commands/prefix');
 const store = require('../utils/questStorage');
@@ -122,7 +124,7 @@ function parseCommand(content, prefix) {
   return null;
 }
 
-function questLines(guildId, channelId) {
+function questGroups(guildId, channelId) {
   const cards = store.allQuests(guildId, channelId);
   const groups = new Map(TYPE_ORDER.map(type => [type, []]));
   for (const card of cards) {
@@ -131,12 +133,16 @@ function questLines(guildId, channelId) {
       groups.get(quest.type).push({ ...quest, ownerId: card.ownerId });
     }
   }
+  return TYPE_ORDER
+    .map(type => ({ type, list: groups.get(type) }))
+    .filter(group => group.list.length);
+}
+
+function questLines(guildId, channelId) {
   const lines = [];
-  for (const type of TYPE_ORDER) {
-    const list = groups.get(type);
-    if (!list.length) continue;
-    lines.push(`**${TYPES[type].emoji} ${TYPES[type].label} (${list.length})**`);
-    for (const quest of list) {
+  for (const group of questGroups(guildId, channelId)) {
+    lines.push(`**${TYPES[group.type].emoji} ${TYPES[group.type].label} (${group.list.length})**`);
+    for (const quest of group.list) {
       lines.push(`<@${quest.ownerId}> \`[${quest.progress}/${quest.target}]\` — \`${quest.command}\``);
     }
   }
@@ -149,19 +155,33 @@ function clip(text, max) {
 }
 
 function panelPayload(guildId, channelId) {
-  const lines = questLines(guildId, channelId);
+  const groups = questGroups(guildId, channelId);
   const helpers = store.leaderboard(guildId, 3);
   const footer = helpers.length
     ? '🏆 Helper: ' + helpers.map(row => `<@${row.userId}> ${row.count}`).join(' • ')
     : '🏆 Belum ada helper.';
-  const content = [
-    '## 📜 Quest Helper',
-    lines.length ? lines.join('\n') : 'Belum ada quest sosial di channel ini.',
-    '',
-    footer,
-  ].join('\n');
+  const container = new ContainerBuilder()
+    .setAccentColor(0x5865F2)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      '## 📜 Quest Helper\n-# Ketuk command di dalam inline code untuk menyalin.',
+    ))
+    .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(1));
+  if (groups.length) {
+    for (const group of groups) {
+      const lines = [`**${TYPES[group.type].emoji} ${TYPES[group.type].label} (${group.list.length})**`];
+      for (const quest of group.list) {
+        lines.push(`<@${quest.ownerId}> \`[${quest.progress}/${quest.target}]\` — \`${quest.command}\``);
+      }
+      container.addTextDisplayComponents(new TextDisplayBuilder().setContent(clip(lines.join('\n'), 4000)));
+      container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(1));
+    }
+  } else {
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent('Belum ada quest sosial di channel ini.'));
+    container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(1));
+  }
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(clip(footer, 4000)));
   return {
-    components: [new TextDisplayBuilder().setContent(clip(content, 4000))],
+    components: [container],
     flags: MessageFlags.IsComponentsV2,
     allowedMentions: { parse: [] },
   };
