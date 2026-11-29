@@ -73,6 +73,9 @@ function lucyPrefixes(configured) {
 // (mis. `lpray @Lucy`). Teks selain mention TIDAK diabaikan, supaya `lb ya nanti`
 // tetap dianggap chat biasa.
 const MENTION_RE = /^<@!?\d+>$/;
+// Target boleh berupa mention atau ID mentah. Akhiran huruf kecil ditoleransi
+// karena user kadang typo seperti `1433926983343014061m`.
+const TARGET_RE = /^(?:<@!?\d+>|\d{15,20}[a-z]?)$/i;
 
 // Mengembalikan jenis aksi ('pray'|'curse'|'battle'|'hunt') atau null.
 function matchAction(content, configuredPrefixes) {
@@ -80,7 +83,7 @@ function matchAction(content, configuredPrefixes) {
   if (!text) return null;
   // Buang mention di belakang; sisanya harus tetap persis perintah aksi.
   const tokens = text.split(' ');
-  while (tokens.length > 1 && MENTION_RE.test(tokens[tokens.length - 1])) tokens.pop();
+  while (tokens.length > 1 && TARGET_RE.test(tokens[tokens.length - 1])) tokens.pop();
   const core = tokens.join(' ');
 
   for (const prefix of lucyPrefixes(configuredPrefixes)) {

@@ -779,6 +779,17 @@ describe('lucy action triggers (alias + prefix)', () => {
     assert.equal(t.matchAction('lh <@' + id + '> <@' + id + '>', null), 'hunt');
   });
 
+  it('accepts a raw target ID and a small trailing typo', () => {
+    const t = require('../src/utils/lucyTrigger');
+    const id = '1433926983343014061';
+    assert.equal(t.matchAction('lucy pray ' + id, null), 'pray');
+    assert.equal(t.matchAction('lucy pray ' + id + 'm', null), 'pray');
+    assert.equal(t.matchAction('lucy battle ' + id + 'm', 'g'), 'battle');
+    assert.equal(t.matchAction('l pray ' + id, 'l'), 'pray');
+    assert.equal(t.matchAction('l curse ' + id, 'l'), 'curse');
+    assert.equal(t.matchAction('lucy pray ' + id + ' halo', null), null);
+  });
+
   it('still ignores ordinary chat even with a mention', () => {
     const t = require('../src/utils/lucyTrigger');
     const id = '276801656656494602';
