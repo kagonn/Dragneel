@@ -29,6 +29,7 @@ const huntbotCalc = require('./services/huntbotCalc');
 const blackjackHint = require('./services/blackjackHint');
 const minesHint = require('./services/minesHint');
 const questHelper = require('./services/questHelper');
+const messageDebug = require('./services/messageDebug');
 
 logBuffer.install();
 if (!process.env.DISCORD_TOKEN || !process.env.LUCY_BOT_ID) {
@@ -107,6 +108,7 @@ client.once(Events.ClientReady, async c => {
   } catch (e) { console.warn('[LucyStats] Gagal memangkas kejadian:', e.message); }
 });
 client.on(Events.MessageCreate, async message => {
+  messageDebug.handleCreate(message).catch(e => console.error('[MessageDebug] create:', e));
   lucyCounter.handleMessage(message, {
     onCounted: (m, name) => {
       // Pengiriman pengingat ada di engine lucyReminder (menghormati pingMode dan
@@ -161,9 +163,10 @@ client.on(Events.MessageReactionAdd, async (reaction, user) => {
     catch (e) { console.error('[MinesHint] reaction:', e); }
   }
 });
-client.on(Events.MessageUpdate, async (_old, message) => {
+client.on(Events.MessageUpdate, async (oldMessage, message) => {
   try {
     if (message.partial) message = await message.fetch();
+    messageDebug.handleUpdate(oldMessage, message).catch(e => console.error('[MessageDebug] update:', e));
     await tracker.handleMessage(message);
     bossRewards.enqueue(message);
     bossRaidAuto.handleMessage(message).catch(e => console.error('[BossRaidAuto]', e));
@@ -175,6 +178,7 @@ client.on(Events.MessageUpdate, async (_old, message) => {
   } catch (e) { console.error('[MessageUpdate]', e.message); }
 });
 client.on(Events.MessageDelete, async message => {
+  messageDebug.handleDelete(message).catch(e => console.error('[MessageDebug] delete:', e));
   try { await questHelper.handleDelete(message); }
   catch (e) { console.error('[QuestHelper] delete:', e); }
 });

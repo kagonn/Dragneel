@@ -697,6 +697,28 @@ Data disimpan di `data/quest-helper.json` per guild. Quest hanya dibaca dari
 channel quest yang sudah diatur. Saat bot restart, kartu quest yang tersimpan
 di-fetch ulang dan panel dibangun kembali agar progres tidak tertinggal.
 
+## Debug Pesan (developer)
+
+Merekam pesan dan perubahannya, lalu mengirim hasilnya sebagai file.
+
+```text
+d dbgmsg on
+d dbgmsg target add <userId>
+d dbgmsg channel add <channelId>
+d dbgmsg dump
+d dbgmsg dump txt 100
+```
+
+- Hanya untuk developer bot.
+- `target add` memfilter berdasarkan author pesan.
+- `channel add` memfilter berdasarkan channel.
+- Tanpa filter target/channel, semua pesan yang lolos event Discord direkam.
+- Event yang dicatat: `create`, `update` (termasuk snapshot sebelumnya), dan `delete`.
+- Semua tipe pesan mengikuti `message.toJSON()`: teks, embed, components, attachment, dan lainnya.
+- Record disimpan di memori, bukan disk. `d dbgmsg clear` menghapus record.
+- `d dbgmsg dump [json|txt] [limit]` mengirim file dengan JSON yang dirapikan atau output TXT.
+- `d dbgmsg format json|txt` dan `d dbgmsg limit <1-1000>` mengatur default.
+
 ## Kalkulator HuntBot
 
 Bot membaca kartu **HuntBot** Lucy dari pesan Components V2 atau embed, lalu
