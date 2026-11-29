@@ -42,6 +42,18 @@ function questMessage({ description, owner = OWNER } = {}) {
   };
 }
 
+
+function lucyHelp(content) {
+  return {
+    id: 'lucy-help',
+    guildId: 'guild-1',
+    channelId: 'quest-channel',
+    author: { id: helper.LUCY_BOT_ID, bot: true },
+    content,
+    react: async () => {},
+  };
+}
+
 test('parser membaca quest sosial dan mengabaikan quest sendiri', () => {
   const parsed = helper.parseQuestMessage(questMessage());
   assert.equal(parsed.ownerId, OWNER);
@@ -79,14 +91,8 @@ test('bantuan yang cocok menambah progres semua quest tipe yang sama dan memberi
   store.setChannel('guild-1', 'quest-channel');
   store.upsertCard('guild-1', 'quest-channel', OWNER, 'msg-1', helper.parseQuestMessage(questMessage()).quests);
   const reactions = [];
-  const message = {
-    id: 'help-1',
-    guildId: 'guild-1',
-    channelId: 'quest-channel',
-    author: { id: HELPER, bot: false },
-    content: `lucy pray ${OWNER}`,
-    react: async emoji => { reactions.push(emoji); },
-  };
+  const message = lucyHelp(`**🙏 | <@${HELPER}>** berdoa untuk **<@${OWNER}>**! Semoga keberuntungan menyertaimu.`);
+  message.react = async emoji => { reactions.push(emoji); };
   assert.equal(await helper.handleMessage(message), true);
   assert.deepEqual(reactions, [helper.UP1]);
   const card = store.getGuild('guild-1').quests[OWNER];
@@ -94,17 +100,36 @@ test('bantuan yang cocok menambah progres semua quest tipe yang sama dan memberi
   assert.equal(store.leaderboard('guild-1')[0].userId, HELPER);
 });
 
-test('bantuan salah tidak menambah progres', async () => {
+
+test('cookie sukses dari balasan Lucy menambah progres target', async () => {
+  store.setChannel('guild-1', 'quest-channel');
+  store.upsertCard('guild-1', 'quest-channel', OWNER, 'msg-1', [{
+    type: 'cookie', text: 'terima cookie dari 2 teman', target: 2, progress: 0, command: `lucy cookie ${OWNER}`,
+  }]);
+  const message = lucyHelp(`**<a:cookieeat:1525252081932435536> | <@${HELPER}>**! Kamu dapat cookie dari **<@${OWNER}>**! *nom nom nom c:<*`);
+  assert.equal(await helper.handleMessage(message), true);
+  assert.equal(store.getGuild('guild-1').quests[OWNER].quests[0].progress, 1);
+});
+
+test('pesan user sendiri tidak langsung menambah progres', async () => {
   store.setChannel('guild-1', 'quest-channel');
   store.upsertCard('guild-1', 'quest-channel', OWNER, 'msg-1', helper.parseQuestMessage(questMessage()).quests);
   const message = {
-    id: 'help-2',
+    id: 'user-command',
     guildId: 'guild-1',
     channelId: 'quest-channel',
     author: { id: HELPER, bot: false },
-    content: `lucy curse ${OWNER}`,
+    content: `lucy pray ${OWNER}`,
     react: async () => {},
   };
+  assert.equal(await helper.handleMessage(message), false);
+  assert.deepEqual(store.getGuild('guild-1').quests[OWNER].quests.map(q => q.progress), [9, 0]);
+});
+
+test('bantuan salah tidak menambah progres', async () => {
+  store.setChannel('guild-1', 'quest-channel');
+  store.upsertCard('guild-1', 'quest-channel', OWNER, 'msg-1', helper.parseQuestMessage(questMessage()).quests);
+  const message = lucyHelp(`**⏱ | ${HELPER}**! Pelan-pelan dan coba lagi command-nya **<t:1795935494:R>**`);
   assert.equal(await helper.handleMessage(message), false);
   assert.deepEqual(store.getGuild('guild-1').quests[OWNER].quests.map(q => q.progress), [9, 0]);
 });

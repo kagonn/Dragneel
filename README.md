@@ -684,9 +684,10 @@ dquest set channel
 - Panel memakai **Components V2** agar command di dalamnya bisa disalin.
 - Panel lama dihapus dan panel baru dikirim di bawah setiap ada perubahan.
 - Quest yang sudah selesai tidak disimpan.
-- Bantuan dihitung saat user mengirim command yang cocok di channel quest,
-  misalnya `lucy pray <userId>`. Setiap bantuan sah mendapat reaksi
-  `<:Up1:1576467795854758080>`.
+- Bantuan Pray/Curse/Cookie dihitung setelah balasan sukses Lucy yang memuat
+  actor dan target, bukan dari command user saja. Setiap bantuan sah mendapat
+  reaksi `<:Up1:1576467795854758080>`. Action masih memakai command user sampai
+  format balasan Action Lucy dipetakan.
 - Cooldown bantuan: Pray/Curse 5 menit, Aksi 5 detik, Cookie 1 kali per hari
   WIB (reset pukul 00.00).
 - `dquest top` menampilkan leaderboard helper.

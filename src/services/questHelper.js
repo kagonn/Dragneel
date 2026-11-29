@@ -112,6 +112,23 @@ function parseHelpCommand(content) {
   return { type, targetId: match[2] };
 }
 
+
+function parseLucyHelp(message) {
+  const data = dataOf(message);
+  const text = String(data.content || '');
+  if (/Log Quest/i.test(text)) return null;
+  const mentions = [...text.matchAll(/<@!?(\d{17,20})>/g)].map(match => match[1]);
+  if (mentions.length < 2) return null;
+  let type = null;
+  if (/berdoa|pray/i.test(text)) type = 'pray';
+  else if (/mengutuk|ngutuk|kutuk|curse/i.test(text)) type = 'curse';
+  else if (/cookie/i.test(text) && /dapat cookie|mendapat cookie/i.test(text)) type = 'cookie';
+  if (!type) return null;
+  const [actorId, targetId] = mentions;
+  if (actorId === targetId) return null;
+  return { type, actorId, targetId };
+}
+
 function parseCommand(content, prefix) {
   const text = String(content || '');
   const candidates = [...new Set([prefix + 'quest', prefix + ' quest', '!dquest', '!d quest'].filter(Boolean))];
@@ -296,12 +313,26 @@ async function captureQuestMessage(message) {
   return true;
 }
 
+
+async function handleLucyConfirmation(message) {
+  if (!message?.guildId || !message?.channelId) return false;
+  const cfg = store.getGuild(message.guildId);
+  if (!cfg.channelId || cfg.channelId !== message.channelId) return false;
+  const parsed = parseLucyHelp(message);
+  if (!parsed) return false;
+  const result = store.increment(message.guildId, message.channelId, parsed.targetId, parsed.type, parsed.actorId);
+  if (!result.changed) return false;
+  try { await message.react(UP1); } catch { /* reaksi opsional */ }
+  queueRefresh(message.client, message.guildId, message.channelId).catch(() => {});
+  return true;
+}
+
 async function handleHelp(message) {
   if (!message?.guildId || !message?.channelId) return false;
   const cfg = store.getGuild(message.guildId);
   if (!cfg.channelId || cfg.channelId !== message.channelId) return false;
   const command = parseHelpCommand(message.content);
-  if (!command || command.targetId === message.author?.id) return false;
+  if (!command || command.type !== 'action' || command.targetId === message.author?.id) return false;
   const result = store.increment(message.guildId, message.channelId, command.targetId, command.type, message.author.id);
   if (!result.changed) return false;
   try { await message.react(UP1); } catch { /* reaksi opsional */ }
@@ -339,7 +370,11 @@ async function restore(client) {
 
 async function handleMessage(message) {
   if (!message) return false;
-  if (message.author?.id === LUCY_BOT_ID) return captureQuestMessage(message);
+  if (message.author?.id === LUCY_BOT_ID) {
+    const confirmed = await handleLucyConfirmation(message);
+    const captured = await captureQuestMessage(message);
+    return confirmed || captured;
+  }
   if (message.author?.bot) return false;
   const prefix = (message.guildId && getGuildSettings(message.guildId).prefix) || DEFAULT_PREFIX;
   const command = parseCommand(message.content, prefix);
@@ -382,7 +417,7 @@ async function handleDelete(message) {
 
 module.exports = {
   LUCY_BOT_ID, UP1, TYPES, TYPE_ORDER, parseQuestLine, parseQuestMessage,
-  parseHelpCommand, parseCommand, questLines, panelPayload, leaderboardPayload,
-  helpEmbed, refreshPanel, queueRefresh, restore, captureQuestMessage, handleMessage,
+  parseHelpCommand, parseLucyHelp, parseCommand, questLines, panelPayload, leaderboardPayload,
+  helpEmbed, refreshPanel, queueRefresh, restore, captureQuestMessage, handleLucyConfirmation, handleMessage,
   handleUpdate, handleDelete,
 };
