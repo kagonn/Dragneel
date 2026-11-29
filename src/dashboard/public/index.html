@@ -20,6 +20,7 @@
       <a class="nav" href="#boss-rewards">🎁 <span>Boss Reward Reminder</span></a>
       <a class="nav" href="#donation">💖 <span>Donasi Global</span></a>
       <a class="nav" href="#notes">📝 <span>Notes</span></a>
+      <a class="nav" href="#message-debug">🐞 <span>Debug Pesan</span></a>
       <a class="nav" href="#logs">▤ <span>System Logs</span></a>
       <div class="sidebar-bottom"><span class="live-dot"></span> Local runtime monitor <span class="muted">●</span></div>
     </aside>
@@ -139,6 +140,21 @@
           </div>
           <div class="note-toolbar"><span>DAFTAR NOTE (<span id="note-count">0</span>)</span></div>
           <div id="note-list" class="note-list"><div class="empty-log">Belum ada note untuk server ini.</div></div>
+        </section>
+        <section class="panel" id="message-debug">
+          <div class="panel-heading"><div><div class="eyebrow">CATEGORY 07 / DIAGNOSTICS</div><h2>🐞 Debug Pesan</h2><p>Rekam pesan dan perubahannya untuk developer. Record disimpan di memori dan bisa diunduh sebagai file.</p></div><label class="switch"><input id="message-debug-enabled" type="checkbox"><span></span></label></div>
+          <div class="form-grid">
+            <div class="field"><label for="message-debug-targets">TARGET USER ID</label><textarea id="message-debug-targets" rows="4" placeholder="123456789012345678&#10;987654321098765432"></textarea><small>Filter author pesan. Satu ID per baris atau pisahkan dengan koma. Kosong = semua author.</small></div>
+            <div class="field"><label for="message-debug-channels">CHANNEL</label><select id="message-debug-channels" multiple size="5"></select><small>Filter channel. Kosong = semua channel.</small></div>
+            <div class="field"><label for="message-debug-format">FORMAT FILE</label><select id="message-debug-format"><option value="json">JSON rapi</option><option value="txt">TXT</option></select><small>Format default saat mengunduh.</small></div>
+            <div class="field"><label for="message-debug-limit">BATAS RECORD</label><input id="message-debug-limit" type="number" min="1" max="1000" step="1" value="200"><small>Maksimal 1000 record di memori.</small></div>
+          </div>
+          <div class="savebar"><span id="message-debug-status">Record: <strong id="message-debug-count">0</strong> <span id="message-debug-message"></span></span><button id="message-debug-save" class="primary">Simpan pengaturan <span>→</span></button></div>
+          <div class="note-actions">
+            <button id="message-debug-download-json" class="ghost">Unduh JSON</button>
+            <button id="message-debug-download-txt" class="ghost">Unduh TXT</button>
+            <button id="message-debug-clear" class="ghost">Hapus record</button>
+          </div>
         </section>
         <section class="panel logs-panel" id="logs">
           <div class="panel-heading"><div><div class="eyebrow">CATEGORY 03 / DIAGNOSTICS</div><h2>▤ System logs</h2><p>Log runtime terbaru, diperbarui otomatis.</p></div><button id="clear-logs" class="ghost">Bersihkan tampilan</button></div>

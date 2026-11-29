@@ -10,6 +10,8 @@ const noteStorage = require('../utils/noteStorage');
 const family100Scores = require('../utils/family100Storage');
 const family100 = require('../services/family100');
 const battleLogStore = require('../utils/battleLogStorage');
+const messageDebugStore = require('../utils/messageDebugStorage');
+const messageDebug = require('../services/messageDebug');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
@@ -183,6 +185,65 @@ function startDashboard(client, tracker) {
           .filter(r => !r.managed && r.id !== guild.id)
           .map(r => ({ id: r.id, name: r.name }));
         return json(res, 200, { settings: publicSettings(getGuildSettings(guild.id)), bossRewards: bossRewardStore.getServer(guild.id), channels, roles });
+      }
+      if (req.method === 'GET' && url.pathname === '/api/message-debug') {
+        const guild = getGuild(client, url.searchParams.get('guildId'));
+        const channels = [...guild.channels.cache.values()]
+          .filter(c => c.isTextBased?.() && !c.isThread?.() && typeof c.send === 'function')
+          .map(c => ({ id: c.id, name: c.name }));
+        return json(res, 200, {
+          settings: messageDebugStore.getConfig(guild.id),
+          channels,
+          recordCount: messageDebug.all(guild.id).length,
+        });
+      }
+      if (req.method === 'PUT' && url.pathname === '/api/message-debug') {
+        const input = await readBody(req);
+        const guild = getGuild(client, input.guildId);
+        const value = input.settings || {};
+        if (typeof value.enabled !== 'boolean') throw new Error('Status debug pesan tidak valid.');
+        const rawTargets = Array.isArray(value.targets) ? value.targets : [];
+        const targets = rawTargets.map(messageDebugStore.normalizeId);
+        if (targets.some(id => !id)) throw new Error('Target user ID tidak valid.');
+        const rawChannels = Array.isArray(value.channels) ? value.channels : [];
+        const channels = rawChannels.map(messageDebugStore.normalizeId);
+        if (channels.some(id => !id)) throw new Error('Channel ID tidak valid.');
+        for (const id of channels) {
+          if (!guild.channels.cache.has(id)) throw new Error('Channel debug bukan milik server ini.');
+        }
+        const format = messageDebugStore.normalizeFormat(value.format);
+        if (!format) throw new Error('Format debug harus json atau txt.');
+        const limit = messageDebugStore.normalizeLimit(value.limit);
+        if (!limit) throw new Error('Limit debug harus angka 1-1000.');
+        const saved = messageDebugStore.setConfig(guild.id, {
+          enabled: value.enabled,
+          targets,
+          channels,
+          format,
+          limit,
+        });
+        console.log('[Dashboard] Debug pesan diperbarui untuk guild', guild.id);
+        return json(res, 200, { ok: true, settings: saved });
+      }
+      if (req.method === 'DELETE' && url.pathname === '/api/message-debug') {
+        const input = await readBody(req);
+        const guild = getGuild(client, input.guildId);
+        messageDebug.clear(guild.id);
+        return json(res, 200, { ok: true, recordCount: 0 });
+      }
+      if (req.method === 'GET' && url.pathname === '/api/message-debug/dump') {
+        const guild = getGuild(client, url.searchParams.get('guildId'));
+        const result = messageDebug.dump(guild.id, {
+          format: url.searchParams.get('format') || '',
+          limit: url.searchParams.get('limit') || '',
+        });
+        res.writeHead(200, {
+          'Content-Type': result.contentType,
+          'Content-Disposition': `attachment; filename="${result.filename}"`,
+          'Cache-Control': 'no-store',
+        });
+        res.end(result.content);
+        return;
       }
       if (req.method === 'GET' && url.pathname === '/api/donation') {
         return json(res, 200, { settings: donationStore.getDonation() });

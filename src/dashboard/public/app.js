@@ -300,6 +300,83 @@ async function loadFamily100Board() {
   }
 }
 
+function renderMessageDebug(data) {
+  const settings = data.settings || {};
+  $('message-debug-enabled').checked = Boolean(settings.enabled);
+  $('message-debug-targets').value = (settings.targets || []).join('\n');
+  $('message-debug-format').value = settings.format || 'json';
+  $('message-debug-limit').value = Number(settings.limit || 200);
+  const selected = new Set(settings.channels || []);
+  for (const option of $('message-debug-channels').options) option.selected = selected.has(option.value);
+  $('message-debug-count').textContent = String(Number(data.recordCount || 0));
+  $('message-debug-message').textContent = '';
+}
+function messageDebugStatus(text, bad = false) {
+  const box = $('message-debug-message');
+  box.textContent = text || '';
+  box.style.color = bad ? '#ff7777' : '';
+}
+function collectMessageDebug() {
+  return {
+    enabled: $('message-debug-enabled').checked,
+    targets: $('message-debug-targets').value.split(/[\s,]+/).map(value => value.trim()).filter(Boolean),
+    channels: [...$('message-debug-channels').selectedOptions].map(option => option.value).filter(Boolean),
+    format: $('message-debug-format').value,
+    limit: Number($('message-debug-limit').value || 200),
+  };
+}
+async function loadMessageDebug() {
+  if (!guildId) return;
+  const data = await api('/api/message-debug?guildId=' + encodeURIComponent(guildId));
+  selectOptions($('message-debug-channels'), data.channels || [], 'Semua channel', '');
+  renderMessageDebug(data);
+}
+async function saveMessageDebug() {
+  if (!guildId) return;
+  const button = $('message-debug-save');
+  button.disabled = true;
+  try {
+    const data = await api('/api/message-debug', {
+      method: 'PUT',
+      body: JSON.stringify({ guildId, settings: collectMessageDebug() }),
+    });
+    renderMessageDebug({ settings: data.settings, recordCount: Number($('message-debug-count').textContent || 0) });
+    messageDebugStatus('Pengaturan debug tersimpan.');
+  } catch (error) {
+    messageDebugStatus(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+async function downloadMessageDebug(format) {
+  if (!guildId) return;
+  const limit = Number($('message-debug-limit').value || 200);
+  const response = await fetch('/api/message-debug/dump?guildId=' + encodeURIComponent(guildId)
+    + '&format=' + encodeURIComponent(format) + '&limit=' + encodeURIComponent(limit), {
+    credentials: 'same-origin',
+    headers: { Authorization: 'Bearer ' + dashboardToken },
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.error || 'Gagal mengunduh file debug.');
+  }
+  const blob = await response.blob();
+  const disposition = response.headers.get('Content-Disposition') || '';
+  const filename = /filename="([^"]+)"/i.exec(disposition)?.[1] || `message-debug.${format}`;
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+async function clearMessageDebug() {
+  if (!guildId) return;
+  await api('/api/message-debug', { method: 'DELETE', body: JSON.stringify({ guildId }) });
+  await loadMessageDebug();
+  messageDebugStatus('Record debug dihapus.');
+}
+
 async function loadGuild(id) {
   guildId = id;
   setStatus('Memuat konfigurasi…');
@@ -315,6 +392,7 @@ async function loadGuild(id) {
   selectOptions($('reward-role'), data.roles, 'Pilih role reward', data.bossRewards?.roleId);
   renderSettings(data.settings);
   renderBossRewards(data.bossRewards || {});
+  await loadMessageDebug();
   await loadNotes();
   await loadFamily100Board();
   setStatus('Konfigurasi dimuat. Perubahan belum disimpan.');
@@ -445,5 +523,9 @@ $('donation-save').addEventListener('click', saveDonation);
 $('note-save').addEventListener('click', saveNote);
 $('note-cancel').addEventListener('click', () => { resetNoteForm(); setNoteStatus(''); });
 $('clear-logs').addEventListener('click', () => { logRows = []; renderLogs(); });
+$('message-debug-save').addEventListener('click', saveMessageDebug);
+$('message-debug-download-json').addEventListener('click', () => downloadMessageDebug('json').catch(error => messageDebugStatus(error.message, true)));
+$('message-debug-download-txt').addEventListener('click', () => downloadMessageDebug('txt').catch(error => messageDebugStatus(error.message, true)));
+$('message-debug-clear').addEventListener('click', () => clearMessageDebug().catch(error => messageDebugStatus(error.message, true)));
 $('family100-scope').addEventListener('change', () => loadFamily100Board());
 boot();
