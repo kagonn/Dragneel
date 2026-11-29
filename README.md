@@ -681,6 +681,7 @@ dquest set channel
 
 - `dquest set channel` hanya untuk admin/developer dan mengatur channel saat ini.
 - `dquest` menampilkan panel semua quest user di channel quest.
+- Panel memakai **Components V2** agar command di dalamnya bisa disalin.
 - Panel lama dihapus dan panel baru dikirim di bawah setiap ada perubahan.
 - Quest yang sudah selesai tidak disimpan.
 - Bantuan dihitung saat user mengirim command yang cocok di channel quest,

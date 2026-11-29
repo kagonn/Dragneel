@@ -1,6 +1,6 @@
 // Quest Helper: membaca kartu Log Quest Lucy, menyimpan quest sosial, dan
 // menampilkan panel bantuan per channel.
-const { EmbedBuilder } = require('discord.js');
+const { EmbedBuilder, MessageFlags, TextDisplayBuilder } = require('discord.js');
 const { getGuildSettings, DEFAULT_PREFIX } = require('../utils/storage');
 const { isAdmin, isDeveloper } = require('../commands/prefix');
 const store = require('../utils/questStorage');
@@ -154,12 +154,17 @@ function panelPayload(guildId, channelId) {
   const footer = helpers.length
     ? '🏆 Helper: ' + helpers.map(row => `<@${row.userId}> ${row.count}`).join(' • ')
     : '🏆 Belum ada helper.';
-  const embed = new EmbedBuilder()
-    .setColor(0x5865F2)
-    .setTitle('📜 Quest Helper')
-    .setDescription(clip(lines.length ? lines.join('\n') : 'Belum ada quest sosial di channel ini.', 4096))
-    .setFooter({ text: footer });
-  return { embeds: [embed] };
+  const content = [
+    '## 📜 Quest Helper',
+    lines.length ? lines.join('\n') : 'Belum ada quest sosial di channel ini.',
+    '',
+    footer,
+  ].join('\n');
+  return {
+    components: [new TextDisplayBuilder().setContent(clip(content, 4000))],
+    flags: MessageFlags.IsComponentsV2,
+    allowedMentions: { parse: [] },
+  };
 }
 
 function leaderboardPayload(guildId) {

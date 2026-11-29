@@ -63,7 +63,8 @@ test('panel menampilkan quest, progres, dan command salin', () => {
   store.setChannel('guild-1', 'quest-channel');
   store.upsertCard('guild-1', 'quest-channel', OWNER, 'msg-1', helper.parseQuestMessage(questMessage()).quests);
   const payload = helper.panelPayload('guild-1', 'quest-channel');
-  const text = payload.embeds[0].toJSON().description;
+  const text = payload.components[0].toJSON().content;
+  assert.equal(payload.flags, 32768);
   assert.match(text, /🙏 Pray \(2\)/);
   assert.match(text, /\[9\/15\]/);
   assert.match(text, new RegExp(`lucy pray ${OWNER}`));
