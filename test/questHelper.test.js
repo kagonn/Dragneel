@@ -71,7 +71,8 @@ test('panel menampilkan quest, progres, dan command salin', () => {
   assert.ok(container.components.some(c => c.type === 14));
   assert.match(text, /🙏 Pray \(2\)/);
   assert.match(text, /\[9\/15\]/);
-  assert.match(text, new RegExp(`lucy pray ${OWNER}`));
+  assert.match(text, new RegExp(`<@${OWNER}>.*\[9/15\].*lucy pray ${OWNER}`));
+  assert.doesNotMatch(text, /Minta teman/);
 });
 
 test('bantuan yang cocok menambah progres semua quest tipe yang sama dan memberi reaksi', async () => {

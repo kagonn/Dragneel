@@ -171,11 +171,7 @@ function panelPayload(guildId, channelId) {
     for (const group of groups) {
       const lines = [`### ${TYPES[group.type].emoji} ${TYPES[group.type].label} (${group.list.length})`];
       for (const quest of group.list) {
-        lines.push(
-          `**<@${quest.ownerId}>** \`[${quest.progress}/${quest.target}]\``,
-          `-# ${quest.text}`,
-          `\`${quest.command}\``,
-        );
+        lines.push(`**<@${quest.ownerId}>** \`[${quest.progress}/${quest.target}]\` — \`${quest.command}\``);
       }
       container.addTextDisplayComponents(new TextDisplayBuilder().setContent(clip(lines.join('\n'), 4000)));
       container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(1));
