@@ -205,7 +205,7 @@ async function refreshPanel(client, guildId, channelId) {
     const previous = await channel.messages?.fetch?.(old.messageId).catch(() => null);
     if (previous?.delete) await previous.delete().catch(() => {});
   }
-  const sent = await channel.send(panelPayload(guildId, channelId));
+  const sent = await channel.send({ ...panelPayload(guildId, channelId), allowedMentions: { parse: [] } });
   if (sent?.id) store.setPanel(guildId, channelId, sent.id);
   return sent;
 }
@@ -312,16 +312,17 @@ async function handleUpdate(message) {
 }
 
 async function handleDelete(message) {
-  if (!message?.guildId) return false;
-  const cfg = store.getGuild(message.guildId);
+  const guildId = message?.guildId || message?.guild?.id;
+  if (!guildId) return false;
+  const cfg = store.getGuild(guildId);
   if (cfg.panel?.messageId === message.id) {
-    store.clearPanel(message.guildId, message.id);
+    store.clearPanel(guildId, message.id);
     return true;
   }
   if (cfg.channelId !== message.channelId) return false;
-  const removed = store.removeByMessageId(message.guildId, message.id);
+  const removed = store.removeByMessageId(guildId, message.id);
   if (!removed) return false;
-  queueRefresh(message.client, message.guildId, cfg.channelId).catch(() => {});
+  queueRefresh(message.client, guildId, cfg.channelId).catch(() => {});
   return true;
 }
 
