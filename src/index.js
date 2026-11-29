@@ -99,6 +99,7 @@ client.once(Events.ClientReady, async c => {
   console.log('Logged in as ' + c.user.tag);
   await tracker.restoreSchedules();
   syncAnimalDexEmojis();
+  questHelper.restore(c).catch(e => console.error('[QuestHelper] restore:', e));
   // Pangkas kejadian aksi yang melewati retensi sekali per start, bukan tiap aksi.
   try {
     const removed = require('./utils/lucyActionStorage').pruneEvents();

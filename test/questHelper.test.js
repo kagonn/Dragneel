@@ -186,6 +186,32 @@ test('panel lama dihapus dan panel baru disimpan', async () => {
   assert.equal(store.getPanel('guild-1').messageId, 'new-panel');
 });
 
+
+test('restore menyegarkan kartu dan panel setelah restart', async () => {
+  store.setChannel('guild-1', 'quest-channel');
+  store.upsertCard('guild-1', 'quest-channel', OWNER, 'msg-1', [{
+    type: 'pray', text: 'Minta teman berdoa untukmu 15 kali!', target: 15, progress: 1, command: `lucy pray ${OWNER}`,
+  }]);
+  store.setPanel('guild-1', 'quest-channel', 'old-panel');
+  const edited = { ...questMessage({ description: 'Minta teman berdoa untukmu 15 kali!: 7/15' }), id: 'msg-1' };
+  let deleted = false;
+  const channel = {
+    messages: {
+      fetch: async id => {
+        if (id === 'msg-1') return edited;
+        if (id === 'old-panel') return { delete: async () => { deleted = true; } };
+        return null;
+      },
+    },
+    send: async () => ({ id: 'new-panel' }),
+  };
+  const client = { channels: { cache: new Map([['quest-channel', channel]]) } };
+  await helper.restore(client);
+  assert.equal(store.getGuild('guild-1').quests[OWNER].quests[0].progress, 7);
+  assert.equal(deleted, true);
+  assert.equal(store.getPanel('guild-1').messageId, 'new-panel');
+});
+
 test('command dquest terdeteksi dengan prefix server', () => {
   assert.deepEqual(helper.parseCommand('dquest', 'd'), { args: [] });
   assert.deepEqual(helper.parseCommand('d quest set channel', 'd'), { args: ['set', 'channel'] });

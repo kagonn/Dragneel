@@ -692,7 +692,8 @@ dquest set channel
 - `dquest top` menampilkan leaderboard helper.
 
 Data disimpan di `data/quest-helper.json` per guild. Quest hanya dibaca dari
-channel quest yang sudah diatur.
+channel quest yang sudah diatur. Saat bot restart, kartu quest yang tersimpan
+di-fetch ulang dan panel dibangun kembali agar progres tidak tertinggal.
 
 ## Kalkulator HuntBot
 

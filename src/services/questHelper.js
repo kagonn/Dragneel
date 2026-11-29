@@ -309,6 +309,34 @@ async function handleHelp(message) {
   return true;
 }
 
+
+// Saat bot restart, event edit/hapus yang terjadi selama offline tidak bisa
+// diputar ulang. Karena itu kartu quest yang tersimpan di-fetch ulang dan panel
+// dibangun kembali dari data terbaru Lucy.
+async function restore(client) {
+  for (const guildId of store.guildIds()) {
+    const cfg = store.getGuild(guildId);
+    if (!cfg.channelId) continue;
+    const channel = await resolveChannel(client, cfg.channelId);
+    if (!channel?.messages?.fetch) continue;
+    for (const card of Object.values(cfg.quests)) {
+      const message = await channel.messages.fetch(card.messageId).catch(() => undefined);
+      if (message === undefined) continue;
+      if (!message) {
+        store.removeByMessageId(guildId, card.messageId);
+        continue;
+      }
+      const parsed = parseQuestMessage(message);
+      if (parsed) {
+        store.upsertCard(guildId, cfg.channelId, parsed.ownerId, parsed.sourceMessageId || message.id, parsed.quests);
+      } else {
+        store.removeByMessageId(guildId, card.messageId);
+      }
+    }
+    await queueRefresh(client, guildId, cfg.channelId);
+  }
+}
+
 async function handleMessage(message) {
   if (!message) return false;
   if (message.author?.id === LUCY_BOT_ID) return captureQuestMessage(message);
@@ -355,6 +383,6 @@ async function handleDelete(message) {
 module.exports = {
   LUCY_BOT_ID, UP1, TYPES, TYPE_ORDER, parseQuestLine, parseQuestMessage,
   parseHelpCommand, parseCommand, questLines, panelPayload, leaderboardPayload,
-  helpEmbed, refreshPanel, queueRefresh, captureQuestMessage, handleMessage,
+  helpEmbed, refreshPanel, queueRefresh, restore, captureQuestMessage, handleMessage,
   handleUpdate, handleDelete,
 };

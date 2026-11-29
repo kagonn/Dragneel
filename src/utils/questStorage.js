@@ -77,6 +77,11 @@ function getGuild(guildId) {
   return JSON.parse(JSON.stringify(guild));
 }
 
+function guildIds() {
+  const data = readAll();
+  return Object.keys(data).filter(guildId => data[guildId]?.channelId);
+}
+
 function setChannel(guildId, channelId) {
   const data = readAll();
   const guild = guildOf(data, guildId);
@@ -202,7 +207,7 @@ function leaderboard(guildId, limit = 10) {
 }
 
 module.exports = {
-  COOLDOWN_MS, COOKIE_TZ, wibDay, nextWibMidnight, cooldownInfo,
+  COOLDOWN_MS, COOKIE_TZ, wibDay, nextWibMidnight, cooldownInfo, guildIds,
   getGuild, setChannel, upsertCard, removeByMessageId, increment, allQuests,
   getPanel, setPanel, clearPanel, leaderboard,
 };
