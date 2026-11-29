@@ -667,6 +667,30 @@ punya peluang sama. Hint hanya menghitung probabilitas dan EV; bukan posisi
 ranjau yang pasti. `mhint debug` mengirim JSON komponen pesan terbaru lewat DM,
 berguna untuk memeriksa format setelah pesan Lucy diedit.
 
+## Quest Helper
+
+Fitur sosial untuk channel quest Lucy. Dragneel membaca kartu **Log Quest**
+Lucy, menyimpan quest sosial **Pray, Curse, Aksi, dan Cookie**, lalu menampilkan
+panel bantuan di channel quest.
+
+```text
+dquest
+dquest top
+dquest set channel
+```
+
+- `dquest set channel` hanya untuk admin/developer dan mengatur channel saat ini.
+- `dquest` menampilkan panel semua quest user di channel quest.
+- Panel lama dihapus dan panel baru dikirim di bawah setiap ada perubahan.
+- Quest yang sudah selesai tidak disimpan.
+- Bantuan dihitung saat user mengirim command yang cocok di channel quest,
+  misalnya `lucy pray <userId>`. Setiap bantuan sah mendapat reaksi
+  `<:Up1:1576467795854758080>`.
+- `dquest top` menampilkan leaderboard helper.
+
+Data disimpan di `data/quest-helper.json` per guild. Quest hanya dibaca dari
+channel quest yang sudah diatur.
+
 ## Kalkulator HuntBot
 
 Bot membaca kartu **HuntBot** Lucy dari pesan Components V2 atau embed, lalu

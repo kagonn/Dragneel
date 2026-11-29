@@ -1,0 +1,136 @@
+const { test, beforeEach, afterEach } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const ROOT = path.join(__dirname, '..');
+const helper = require('../src/services/questHelper');
+const store = require('../src/utils/questStorage');
+
+let tempDir;
+beforeEach(() => {
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'quest-helper-'));
+  process.chdir(tempDir);
+});
+afterEach(() => {
+  process.chdir(ROOT);
+  fs.rmSync(tempDir, { recursive: true, force: true });
+});
+
+const OWNER = '1515658233174294569';
+const HELPER = '123456789012345678';
+
+function questMessage({ description, owner = OWNER } = {}) {
+  return {
+    id: '1576462833502388306',
+    channelId: 'quest-channel',
+    guildId: 'guild-1',
+    author: { id: helper.LUCY_BOT_ID, bot: true },
+    components: [{
+      type: 17,
+      components: [
+        { type: 10, content: `## 📜 Log Quest <@${owner}>` },
+        { type: 10, content: '-# Selesaikan quest untuk mendapatkan hadiah!' },
+        {
+          type: 12,
+          items: [{
+            description: description || "1. Minta teman berdoa untukmu 15 kali!: 9/15; 2. Minta teman berdoa untukmu 3 kali!: 0/3; 3. Katakan 'lucy' 50 kali!: 0/50",
+          }],
+        },
+      ],
+    }],
+  };
+}
+
+test('parser membaca quest sosial dan mengabaikan quest sendiri', () => {
+  const parsed = helper.parseQuestMessage(questMessage());
+  assert.equal(parsed.ownerId, OWNER);
+  assert.equal(parsed.quests.length, 2);
+  assert.deepEqual(parsed.quests.map(q => q.type), ['pray', 'pray']);
+  assert.deepEqual(parsed.quests.map(q => [q.progress, q.target]), [[9, 15], [0, 3]]);
+  assert.equal(parsed.quests[0].command, `lucy pray ${OWNER}`);
+});
+
+test('parser mengenali Curse, Aksi, dan Cookie', () => {
+  const parsed = helper.parseQuestMessage(questMessage({
+    description: 'Minta teman mengutukmu 3 kali!: 1/3; Minta teman gunakan command aksi ke kamu 4x: 0/4; terima cookie dari 2 teman: 1/2',
+  }));
+  assert.deepEqual(parsed.quests.map(q => q.type), ['curse', 'action', 'cookie']);
+  assert.deepEqual(parsed.quests.map(q => q.target), [3, 4, 2]);
+});
+
+test('panel menampilkan quest, progres, dan command salin', () => {
+  store.setChannel('guild-1', 'quest-channel');
+  store.upsertCard('guild-1', 'quest-channel', OWNER, 'msg-1', helper.parseQuestMessage(questMessage()).quests);
+  const payload = helper.panelPayload('guild-1', 'quest-channel');
+  const text = payload.embeds[0].toJSON().description;
+  assert.match(text, /🙏 Pray \(2\)/);
+  assert.match(text, /\[9\/15\]/);
+  assert.match(text, new RegExp(`lucy pray ${OWNER}`));
+});
+
+test('bantuan yang cocok menambah progres semua quest tipe yang sama dan memberi reaksi', async () => {
+  store.setChannel('guild-1', 'quest-channel');
+  store.upsertCard('guild-1', 'quest-channel', OWNER, 'msg-1', helper.parseQuestMessage(questMessage()).quests);
+  const reactions = [];
+  const message = {
+    id: 'help-1',
+    guildId: 'guild-1',
+    channelId: 'quest-channel',
+    author: { id: HELPER, bot: false },
+    content: `lucy pray ${OWNER}`,
+    react: async emoji => { reactions.push(emoji); },
+  };
+  assert.equal(await helper.handleMessage(message), true);
+  assert.deepEqual(reactions, [helper.UP1]);
+  const card = store.getGuild('guild-1').quests[OWNER];
+  assert.deepEqual(card.quests.map(q => q.progress), [10, 1]);
+  assert.equal(store.leaderboard('guild-1')[0].userId, HELPER);
+});
+
+test('bantuan salah tidak menambah progres', async () => {
+  store.setChannel('guild-1', 'quest-channel');
+  store.upsertCard('guild-1', 'quest-channel', OWNER, 'msg-1', helper.parseQuestMessage(questMessage()).quests);
+  const message = {
+    id: 'help-2',
+    guildId: 'guild-1',
+    channelId: 'quest-channel',
+    author: { id: HELPER, bot: false },
+    content: `lucy curse ${OWNER}`,
+    react: async () => {},
+  };
+  assert.equal(await helper.handleMessage(message), false);
+  assert.deepEqual(store.getGuild('guild-1').quests[OWNER].quests.map(q => q.progress), [9, 0]);
+});
+
+test('pesan quest diedit menghapus quest yang sudah tidak ada', async () => {
+  store.setChannel('guild-1', 'quest-channel');
+  await helper.handleMessage(questMessage());
+  assert.equal(store.getGuild('guild-1').quests[OWNER].quests.length, 2);
+  const edited = questMessage({ description: 'Minta teman berdoa untukmu 15 kali!: 10/15' });
+  await helper.handleUpdate(edited);
+  assert.equal(store.getGuild('guild-1').quests[OWNER].quests.length, 1);
+});
+
+test('panel lama dihapus dan panel baru disimpan', async () => {
+  store.setChannel('guild-1', 'quest-channel');
+  store.setPanel('guild-1', 'quest-channel', 'old-panel');
+  let deleted = false;
+  const channel = {
+    messages: {
+      fetch: async id => ({ id, delete: async () => { deleted = true; } }),
+    },
+    send: async () => ({ id: 'new-panel' }),
+  };
+  const client = { channels: { cache: new Map([['quest-channel', channel]]) } };
+  await helper.refreshPanel(client, 'guild-1', 'quest-channel');
+  assert.equal(deleted, true);
+  assert.equal(store.getPanel('guild-1').messageId, 'new-panel');
+});
+
+test('command dquest terdeteksi dengan prefix server', () => {
+  assert.deepEqual(helper.parseCommand('dquest', 'd'), { args: [] });
+  assert.deepEqual(helper.parseCommand('d quest set channel', 'd'), { args: ['set', 'channel'] });
+  assert.deepEqual(helper.parseCommand('!dquest top', 'd'), { args: ['top'] });
+  assert.equal(helper.parseCommand('dquesting', 'd'), null);
+});

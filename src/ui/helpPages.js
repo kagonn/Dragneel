@@ -155,6 +155,7 @@ const PAGES = {
           `\`${prefix} hbcalc\` — kalkulator HuntBot (MAX ALL/target)`,
           `\`${prefix} bjhint\` — hint blackjack Lucy (khusus developer)`,
           `\`${prefix} mhint\` — hint mines 3x3 Lucy (khusus developer)`,
+          `\`${prefix}quest\` — panel Quest Helper channel`,
           `\`${prefix} s\` / \`${prefix} settings\` — ringkasan pengaturan server`,
           `\`${prefix} s count on|off\` — sakelar counter Lucy (admin/developer)`,
           `\`${prefix} s <aksi> set text <teks>\` — pengingat default server (admin/pemilik)`,

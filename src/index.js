@@ -28,6 +28,7 @@ const teamXpPanel = require('./services/teamXpPanel');
 const huntbotCalc = require('./services/huntbotCalc');
 const blackjackHint = require('./services/blackjackHint');
 const minesHint = require('./services/minesHint');
+const questHelper = require('./services/questHelper');
 
 logBuffer.install();
 if (!process.env.DISCORD_TOKEN || !process.env.LUCY_BOT_ID) {
@@ -129,6 +130,7 @@ client.on(Events.MessageCreate, async message => {
   blackjackHint.handleMessage(message).catch(e => console.error('[BlackjackHint]', e));
   minesHint.autoReact(message).catch(e => console.error('[MinesHint] react:', e));
   minesHint.handleMessage(message).catch(e => console.error('[MinesHint]', e));
+  questHelper.handleMessage(message).catch(e => console.error('[QuestHelper]', e));
   handlePrefixMessage(message).catch(e => {
     console.error('[PrefixCommand]', e);
     message.reply({ content: 'Terjadi kesalahan saat menjalankan perintah.' }).catch(() => {});
@@ -168,7 +170,12 @@ client.on(Events.MessageUpdate, async (_old, message) => {
     huntbotCalc.autoReact(message).catch(e => console.error('[HuntBotCalc] update react:', e));
     blackjackHint.autoReact(message).catch(e => console.error('[BlackjackHint] update react:', e));
     minesHint.autoReact(message).catch(e => console.error('[MinesHint] update react:', e));
+    questHelper.handleUpdate(message).catch(e => console.error('[QuestHelper] update:', e));
   } catch (e) { console.error('[MessageUpdate]', e.message); }
+});
+client.on(Events.MessageDelete, async message => {
+  try { await questHelper.handleDelete(message); }
+  catch (e) { console.error('[QuestHelper] delete:', e); }
 });
 client.on(Events.InteractionCreate, async i => {
   try {
