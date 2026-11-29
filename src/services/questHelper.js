@@ -160,17 +160,22 @@ function panelPayload(guildId, channelId) {
   const footer = helpers.length
     ? '🏆 Helper: ' + helpers.map(row => `<@${row.userId}> ${row.count}`).join(' • ')
     : '🏆 Belum ada helper.';
+  const total = groups.reduce((sum, group) => sum + group.list.length, 0);
   const container = new ContainerBuilder()
     .setAccentColor(0x5865F2)
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(
-      '## 📜 Quest Helper\n-# Ketuk command di dalam inline code untuk menyalin.',
+      `## 📜 Quest Helper\n-# ${total} quest • <#${channelId}> • Ketuk command untuk menyalin.`,
     ))
     .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(1));
   if (groups.length) {
     for (const group of groups) {
-      const lines = [`**${TYPES[group.type].emoji} ${TYPES[group.type].label} (${group.list.length})**`];
+      const lines = [`### ${TYPES[group.type].emoji} ${TYPES[group.type].label} (${group.list.length})`];
       for (const quest of group.list) {
-        lines.push(`<@${quest.ownerId}> \`[${quest.progress}/${quest.target}]\` — \`${quest.command}\``);
+        lines.push(
+          `**<@${quest.ownerId}>** \`[${quest.progress}/${quest.target}]\``,
+          `-# ${quest.text}`,
+          `\`${quest.command}\``,
+        );
       }
       container.addTextDisplayComponents(new TextDisplayBuilder().setContent(clip(lines.join('\n'), 4000)));
       container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(1));

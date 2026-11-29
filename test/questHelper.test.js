@@ -108,6 +108,45 @@ test('bantuan salah tidak menambah progres', async () => {
   assert.deepEqual(store.getGuild('guild-1').quests[OWNER].quests.map(q => q.progress), [9, 0]);
 });
 
+
+test('cooldown Pray dan Curse 5 menit per helper', () => {
+  store.setChannel('guild-1', 'quest-channel');
+  store.upsertCard('guild-1', 'quest-channel', OWNER, 'msg-1', [{
+    type: 'pray', text: 'Minta teman berdoa untukmu 10 kali!', target: 10, progress: 0, command: `lucy pray ${OWNER}`,
+  }]);
+  const start = Date.UTC(2026, 0, 1, 0, 0);
+  assert.equal(store.increment('guild-1', 'quest-channel', OWNER, 'pray', HELPER, start).changed, 1);
+  const blocked = store.increment('guild-1', 'quest-channel', OWNER, 'pray', HELPER, start + 4 * 60 * 1000);
+  assert.equal(blocked.changed, 0);
+  assert.equal(blocked.cooldown.remainingMs, 60 * 1000);
+  assert.equal(store.increment('guild-1', 'quest-channel', OWNER, 'pray', HELPER, start + 5 * 60 * 1000).changed, 1);
+});
+
+test('cooldown Aksi 5 detik per helper', () => {
+  store.setChannel('guild-1', 'quest-channel');
+  store.upsertCard('guild-1', 'quest-channel', OWNER, 'msg-1', [{
+    type: 'action', text: 'Minta teman gunakan command aksi ke kamu 10x', target: 10, progress: 0, command: `lucy action ${OWNER}`,
+  }]);
+  const start = Date.UTC(2026, 0, 1, 0, 0);
+  assert.equal(store.increment('guild-1', 'quest-channel', OWNER, 'action', HELPER, start).changed, 1);
+  assert.equal(store.increment('guild-1', 'quest-channel', OWNER, 'action', HELPER, start + 4999).changed, 0);
+  assert.equal(store.increment('guild-1', 'quest-channel', OWNER, 'action', HELPER, start + 5000).changed, 1);
+});
+
+test('cookie satu kali per hari WIB dan reset pukul 00.00', () => {
+  store.setChannel('guild-1', 'quest-channel');
+  store.upsertCard('guild-1', 'quest-channel', OWNER, 'msg-1', [{
+    type: 'cookie', text: 'terima cookie dari 10 teman', target: 10, progress: 0, command: `lucy cookie ${OWNER}`,
+  }]);
+  const beforeMidnight = Date.UTC(2026, 0, 1, 16, 59); // 23:59 WIB
+  const afterMidnight = Date.UTC(2026, 0, 1, 17, 0); // 00:00 WIB
+  assert.equal(store.wibDay(beforeMidnight), '2026-01-01');
+  assert.equal(store.wibDay(afterMidnight), '2026-01-02');
+  assert.equal(store.increment('guild-1', 'quest-channel', OWNER, 'cookie', HELPER, beforeMidnight).changed, 1);
+  assert.equal(store.increment('guild-1', 'quest-channel', OWNER, 'cookie', HELPER, beforeMidnight + 1000).changed, 0);
+  assert.equal(store.increment('guild-1', 'quest-channel', OWNER, 'cookie', HELPER, afterMidnight).changed, 1);
+});
+
 test('pesan quest diedit menghapus quest yang sudah tidak ada', async () => {
   store.setChannel('guild-1', 'quest-channel');
   await helper.handleMessage(questMessage());

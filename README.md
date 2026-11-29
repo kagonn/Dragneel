@@ -687,6 +687,8 @@ dquest set channel
 - Bantuan dihitung saat user mengirim command yang cocok di channel quest,
   misalnya `lucy pray <userId>`. Setiap bantuan sah mendapat reaksi
   `<:Up1:1576467795854758080>`.
+- Cooldown bantuan: Pray/Curse 5 menit, Aksi 5 detik, Cookie 1 kali per hari
+  WIB (reset pukul 00.00).
 - `dquest top` menampilkan leaderboard helper.
 
 Data disimpan di `data/quest-helper.json` per guild. Quest hanya dibaca dari
