@@ -135,6 +135,28 @@ test('bantuan salah tidak menambah progres', async () => {
 });
 
 
+
+test('command aksi Lucy memakai daftar aksi dan menambah progres Action', async () => {
+  store.setChannel('guild-1', 'quest-channel');
+  store.upsertCard('guild-1', 'quest-channel', OWNER, 'msg-1', [{
+    type: 'action', text: 'Minta teman gunakan command aksi ke kamu 4x', target: 4, progress: 0, command: `lucy hug ${OWNER}`,
+  }]);
+  assert.deepEqual(helper.parseHelpCommand(`lucy kill ${OWNER}`), { type: 'action', targetId: OWNER });
+  assert.equal(helper.parseHelpCommand(`lucy battle ${OWNER}`), null);
+  const reactions = [];
+  const message = {
+    id: 'action-help',
+    guildId: 'guild-1',
+    channelId: 'quest-channel',
+    author: { id: HELPER, bot: false },
+    content: `lucy kill ${OWNER}`,
+    react: async emoji => { reactions.push(emoji); },
+  };
+  assert.equal(await helper.handleMessage(message), true);
+  assert.deepEqual(reactions, [helper.UP1]);
+  assert.equal(store.getGuild('guild-1').quests[OWNER].quests[0].progress, 1);
+});
+
 test('cooldown Pray dan Curse 5 menit per helper', () => {
   store.setChannel('guild-1', 'quest-channel');
   store.upsertCard('guild-1', 'quest-channel', OWNER, 'msg-1', [{

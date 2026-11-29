@@ -12,10 +12,15 @@ const UP1 = '<:Up1:1576467795854758080>';
 const TYPES = Object.freeze({
   pray: { label: 'Pray', emoji: '🙏', command: 'pray' },
   curse: { label: 'Curse', emoji: '💀', command: 'curse' },
-  action: { label: 'Aksi', emoji: '🤗', command: 'action' },
+  action: { label: 'Aksi', emoji: '🤗', command: 'hug' },
   cookie: { label: 'Cookie', emoji: '🍪', command: 'cookie' },
 });
 const TYPE_ORDER = ['pray', 'curse', 'action', 'cookie'];
+const ACTION_COMMANDS = new Set([
+  'bite', 'boop', 'cuddle', 'fuck', 'greet', 'handholding', 'highfive', 'hold',
+  'hug', 'kill', 'kiss', 'lick', 'nom', 'pat', 'pats', 'poke', 'punch', 'sex',
+  'slap', 'snuggle', 'stare', 'tickle', 'wave',
+]);
 const refreshQueues = new Map();
 
 function dataOf(message) {
@@ -106,10 +111,11 @@ function parseQuestMessage(message) {
 }
 
 function parseHelpCommand(content) {
-  const match = String(content || '').trim().match(/^lucy\s+(pray|curse|action|aksi|cookie)\s+(?:<@!?)?(\d{17,20})>?$/i);
+  const match = String(content || '').trim().match(/^lucy\s+([a-z]+)\s+(?:<@!?)?(\d{17,20})>?$/i);
   if (!match) return null;
-  const type = match[1].toLowerCase() === 'aksi' ? 'action' : match[1].toLowerCase();
-  return { type, targetId: match[2] };
+  const command = match[1].toLowerCase();
+  if (command !== 'action' && command !== 'aksi' && !ACTION_COMMANDS.has(command)) return null;
+  return { type: 'action', targetId: match[2] };
 }
 
 
@@ -228,7 +234,8 @@ function helpEmbed() {
       '`dquest top` — leaderboard helper',
       '`dquest set channel` — jadikan channel ini channel quest (admin/developer)',
       '',
-      'Bantuan dihitung saat user mengirim command yang cocok, misalnya `lucy pray <userId>`.',
+      'Pray/Curse/Cookie dihitung dari balasan sukses Lucy.',
+      'Action dihitung dari command user seperti `lucy hug <userId>`, `lucy kill <userId>`, dan aksi lain.',
     ].join('\n'));
 }
 
@@ -417,7 +424,7 @@ async function handleDelete(message) {
 
 module.exports = {
   LUCY_BOT_ID, UP1, TYPES, TYPE_ORDER, parseQuestLine, parseQuestMessage,
-  parseHelpCommand, parseLucyHelp, parseCommand, questLines, panelPayload, leaderboardPayload,
+  ACTION_COMMANDS, parseHelpCommand, parseLucyHelp, parseCommand, questLines, panelPayload, leaderboardPayload,
   helpEmbed, refreshPanel, queueRefresh, restore, captureQuestMessage, handleLucyConfirmation, handleMessage,
   handleUpdate, handleDelete,
 };
