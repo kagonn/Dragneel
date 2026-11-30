@@ -50,6 +50,7 @@ async function developerMembers(message) {
 }
 
 async function targetedForDeveloper(parsed, members) {
+  if (parsed?.playerId && members.some(member => String(member.id) === String(parsed.playerId))) return true;
   if (!parsed?.playerName) return false;
   const target = normalizeName(parsed.playerName);
   return members.some(member => memberNames(member).has(target));
@@ -135,8 +136,59 @@ function fieldNameName(name) {
   return String(name || '').replace(/`.*$/, '').replace(/\s*\[\d+\+?\?\]$/, '').trim();
 }
 
-function parseBlackjackMessage(message) {
-  const data = dataOf(message);
+function componentTexts(components = [], out = []) {
+  for (const raw of components || []) {
+    const component = raw?.data && raw.data.type ? raw.data : raw;
+    if (!component || typeof component !== 'object') continue;
+    if (component.type === 10 && typeof component.content === 'string') out.push(component.content);
+    if (component.type === 12 && Array.isArray(component.items)) {
+      for (const item of component.items) {
+        if (typeof item?.description === 'string') out.push(item.description);
+      }
+    }
+    if (Array.isArray(component.components)) componentTexts(component.components, out);
+  }
+  return out;
+}
+
+function cardsAfter(lines, start) {
+  const cards = [];
+  for (let i = start + 1; i < lines.length; i++) {
+    const line = String(lines[i] || '').trim();
+    if (!line) continue;
+    if (/^\*\*(?:Dealer|Kartumu)\b/i.test(line) || /^🎲/.test(line)) break;
+    cards.push(...parseCards(line));
+  }
+  return cards;
+}
+
+function parseComponentBlackjack(data) {
+  const text = componentTexts(data.components || data.message?.components || []).join('\n');
+  if (!/Blackjack/i.test(text)) return null;
+  const lines = text.split(/\r?\n/);
+  const dealerIndex = lines.findIndex(line => /\*\*Dealer\s*`\[\d+(?:\+\?)?\]`\*\*/i.test(line));
+  const playerIndex = lines.findIndex(line => /\*\*Kartumu\s*`\[\d+(?:\*)?\]`\*\*/i.test(line));
+  if (dealerIndex < 0 || playerIndex < 0) return null;
+
+  const dealerCards = [...parseCards(lines[dealerIndex]), ...cardsAfter(lines, dealerIndex)];
+  const playerCards = [...parseCards(lines[playerIndex]), ...cardsAfter(lines, playerIndex)];
+  const dealerUp = dealerCards.find(card => !card.hidden);
+  if (!dealerUp || !playerCards.some(card => !card.hidden)) return null;
+
+  return {
+    dealerCards,
+    dealerUp,
+    playerCards,
+    player: handValue(playerCards),
+    dealer: handValue(dealerCards),
+    playerName: null,
+    playerId: (text.match(/<@!?(\d{17,20})>/) || [])[1] || null,
+    sourceMessageId: data.id || null,
+    sourceChannelId: data.channelId || null,
+  };
+}
+
+function parseEmbedBlackjack(data) {
   for (const embed of embedList(data)) {
     const fields = Array.isArray(embed.fields) ? embed.fields : [];
     const dealerField = fields.find(field => /^dealer\b/i.test(field?.name || ''));
@@ -157,11 +209,17 @@ function parseBlackjackMessage(message) {
       player: handValue(playerCards),
       dealer: handValue(dealerCards),
       playerName: fieldNameName(playerField.name),
-      sourceMessageId: data.id || message?.id || null,
-      sourceChannelId: data.channelId || message?.channelId || null,
+      playerId: null,
+      sourceMessageId: data.id || null,
+      sourceChannelId: data.channelId || null,
     };
   }
   return null;
+}
+
+function parseBlackjackMessage(message) {
+  const data = dataOf(message);
+  return parseComponentBlackjack(data) || parseEmbedBlackjack(data);
 }
 
 function dealerValue(upcard) {

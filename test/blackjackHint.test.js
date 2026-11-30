@@ -21,6 +21,32 @@ function sampleMessage() {
   ]);
 }
 
+function componentMessage(overrides = {}) {
+  return {
+    id: '1576752034831405199',
+    channelId: '1563479019624857710',
+    guildId: '1554454222416646145',
+    guild: { ownerId: 'dev-owner', members: { cache: new Map([
+      ['dev-owner', { id: 'dev-owner', nickname: 'nnneozen', displayName: 'nnneozen', user: { username: 'nnneozen' } }],
+      ['1515658233174294569', { id: '1515658233174294569', nickname: 'nnneozen', displayName: 'nnneozen', user: { username: 'nnneozen' } }],
+    ]) } },
+    author: { id: '1438615298012872817', bot: true },
+    components: [{
+      type: 17,
+      components: [
+        { type: 10, content: '# 🃏 Blackjack' },
+        { type: 10, content: '-# <@1515658233174294569> · **Taruhan** 250,000 Lucent' },
+        { type: 10, content: '**Dealer `[10+?]`**' },
+        { type: 10, content: '<:10h:1541963700536344657> <:cardback:1541961419371843625>' },
+        { type: 10, content: '**Kartumu `[14]`**' },
+        { type: 10, content: '<:8s:1541962639259734026> <:6s:1541962567017177120>' },
+        { type: 10, content: '🎲 ~ permainan berlangsung' },
+      ],
+    }],
+    ...overrides,
+  };
+}
+
 function parsedWith(playerCards, dealerCard = '<:10h:1>') {
   const base = hint.parseBlackjackMessage(sampleMessage());
   const player = hint.handValue(hint.parseCards(playerCards));
@@ -49,6 +75,16 @@ describe('blackjack card parsing', () => {
     assert.equal(hard.soft, false);
     const blackjack = hint.handValue(hint.parseCards('<:as:1> <:kh:2>'));
     assert.equal(blackjack.blackjack, true);
+  });
+
+  it('membaca kartu dari Components V2 Lucy yang baru', () => {
+    const parsed = hint.parseBlackjackMessage(componentMessage());
+    assert.ok(parsed);
+    assert.equal(parsed.playerId, '1515658233174294569');
+    assert.equal(parsed.dealerUp.label, '10♥');
+    assert.equal(parsed.player.total, 14);
+    assert.deepEqual(parsed.playerCards.map(card => card.label), ['8♠', '6♠']);
+    assert.equal(hint.recommend(parsed).action, 'hit');
   });
 
   it('mengabaikan pesan selain kartu blackjack', () => {
@@ -93,12 +129,15 @@ describe('blackjack command and output', () => {
 
   it('auto-react 🎯 khusus developer dan hanya pada kartu blackjack Lucy', async () => {
     const previous = process.env.DEVELOPER_IDS;
-    process.env.DEVELOPER_IDS = 'dev-owner';
+    process.env.DEVELOPER_IDS = 'dev-owner,1515658233174294569';
     try {
       const reactions = [];
       const ok = await hint.autoReact({ ...sampleMessage(), react: async emoji => { reactions.push(emoji); } });
       assert.equal(ok, true);
       assert.deepEqual(reactions, ['🎯']);
+      const component = componentMessage({ react: async emoji => { reactions.push(emoji); } });
+      assert.equal(await hint.autoReact(component), true);
+      assert.deepEqual(reactions, ['🎯', '🎯']);
       const otherGuild = message([{ name: 'Lain', value: '<:as:1>' }], { guild: { ownerId: 'orang-biasa' }, react: async () => {} });
       assert.equal(await hint.autoReact(otherGuild), false);
       const otherPlayer = message([
@@ -125,7 +164,7 @@ describe('blackjack command and output', () => {
 
   it('developer menerima hint lewat DM, bukan pesan publik', async () => {
     const previous = process.env.DEVELOPER_IDS;
-    process.env.DEVELOPER_IDS = 'dev-owner';
+    process.env.DEVELOPER_IDS = 'dev-owner,1515658233174294569';
     try {
       let dm = null;
       let replied = false;

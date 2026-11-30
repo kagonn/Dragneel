@@ -629,10 +629,11 @@ Bot membutuhkan intent dan izin Discord berikut untuk fitur ini:
 
 ## Blackjack Hint (khusus developer)
 
-Fitur ini hanya untuk developer bot. Bot membaca kartu blackjack Lucy dari embed, lalu memberi rekomendasi **👊 HIT**
-atau **🛑 STAND**. Kartu blackjack Lucy otomatis diberi reaksi **🎯**; tekan
-reaksi itu untuk mendapat hint. Reaksi 🎯 hanya dipasang kalau nama pemain di
-kartu cocok dengan username/nickname developer di guild itu. Perintah teks
+Fitur ini hanya untuk developer bot. Bot membaca kartu blackjack Lucy dari
+**Components V2** (format baru) maupun embed lama, lalu memberi rekomendasi
+**👊 HIT** atau **🛑 STAND**. Kartu blackjack Lucy otomatis diberi reaksi **🎯**;
+tekan reaksi itu untuk mendapat hint. Reaksi 🎯 hanya dipasang kalau ID/nama
+pemain di kartu cocok dengan developer di guild itu. Perintah teks
 bisa membalas kartu, memakai link/ID, atau mencari kartu blackjack terakhir di
 channel. Karena reaksi bukan interaction, Discord tidak mengizinkan pesan ephemeral di
 channel. Hint dikirim sebagai DM ke developer agar tidak tampil publik.
