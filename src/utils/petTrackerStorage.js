@@ -89,7 +89,14 @@ function recordFinds({ userId, guildId, channelId, messageId, foundAt, finds }) 
 function buildWhere(userId, options = {}) {
   let where = 'WHERE user_id = ?';
   const params = [userId];
-  if (options.rank) { where += ' AND rank = ?'; params.push(String(options.rank)); }
+  const ranks = Array.isArray(options.ranks) ? options.ranks.filter(Boolean) : [];
+  if (ranks.length) {
+    where += ` AND rank IN (${ranks.map(() => '?').join(',')})`;
+    params.push(...ranks);
+  } else if (options.rank) {
+    where += ' AND rank = ?';
+    params.push(String(options.rank));
+  }
   if (Number.isFinite(options.from)) { where += ' AND found_at >= ?'; params.push(options.from); }
   if (Number.isFinite(options.to)) { where += ' AND found_at <= ?'; params.push(options.to); }
   return { where, params };
@@ -123,6 +130,16 @@ function rankCounts(userId) {
 function clearFinds(userId) {
   const database = getDb();
   const result = database.prepare('DELETE FROM pet_finds WHERE user_id = ?').run(userId);
+  return Number(result.changes) || 0;
+}
+
+// Hapus catchlist milik user; bila `ranks` diisi, hanya rank tersebut.
+function deleteFinds(userId, ranks) {
+  const list = Array.isArray(ranks) ? ranks.filter(Boolean) : [];
+  if (!list.length) return clearFinds(userId);
+  const database = getDb();
+  const placeholders = list.map(() => '?').join(',');
+  const result = database.prepare(`DELETE FROM pet_finds WHERE user_id = ? AND rank IN (${placeholders})`).run(userId, ...list);
   return Number(result.changes) || 0;
 }
 
@@ -170,4 +187,4 @@ function setConfig(userId, config = {}) {
   return { enabled: Boolean(enabled), ranks };
 }
 
-module.exports = { recordFinds, listFinds, countFinds, rankCounts, rankEmojiMap, clearFinds, clearAll, getConfig, setConfig, getDb };
+module.exports = { recordFinds, listFinds, countFinds, rankCounts, rankEmojiMap, clearFinds, deleteFinds, clearAll, getConfig, setConfig, getDb };
