@@ -93,6 +93,9 @@ function findPrefix(name) {
 }
 
 function rankFromName(name) {
+  // Dex menang atas tebakan prefiks (mis. dowan_ha = cpatreon, bukan distorted).
+  const info = speciesInfo(name);
+  if (info && info.rank) return info.rank;
   return findPrefix(name)?.rank || 'unknown';
 }
 
@@ -102,6 +105,22 @@ function stripPrefix(name) {
 }
 
 // Ambil daftar pet dari teks setelah "menemukan:" (satu baris).
+// Nama tampilan: buang prefiks rank bila memang prefiks rank itu, kecuali
+// patreon/cpatreon (huruf awal sudah bagian dari nama, mis. Pbird).
+function displayPetName(emojiName, rank, dexName) {
+  const name = String(dexName || emojiName);
+  if (['patreon', 'cpatreon'].includes(rank)) return prettyName(name);
+  const prefixes = RANK_PREFIXES.filter(([, r]) => r === rank).map(([p]) => p);
+  const lower = name.toLowerCase();
+  for (const prefix of prefixes) {
+    if (prefix.length === 1 && lower.length - prefix.length < 3) continue;
+    if (lower.startsWith(prefix) && lower.length > prefix.length) {
+      return prettyName(name.slice(prefix.length));
+    }
+  }
+  return prettyName(name);
+}
+
 function parseFoundList(listText) {
   const finds = [];
   const re = /<a?:(\w+):(\d+)>|:([a-z0-9_+-]+):/gi;
@@ -110,7 +129,15 @@ function parseFoundList(listText) {
     if (match[1] && match[2]) {
       // Lewati emoji gem (fgem1, lgem2, cgem3, gem) — itu item, bukan pet.
       if (/^(?:[curemlf]gem\d*|gem)$/i.test(match[1])) continue;
-      finds.push({ slot: finds.length, petKey: match[2], petName: stripPrefix(match[1]), emoji: match[0], rank: rankFromName(match[1]) });
+      const info = speciesInfo(match[1]);
+      const rank = info ? info.rank : rankFromName(match[1]);
+      finds.push({
+        slot: finds.length,
+        petKey: match[2],
+        petName: info ? displayPetName(match[1], rank, info.name) : stripPrefix(match[1]),
+        emoji: match[0],
+        rank,
+      });
     } else if (match[3]) {
       const shortcode = match[3].toLowerCase();
       const species = speciesInfo(shortcode);
@@ -314,6 +341,6 @@ async function notifyHunt(message, entry, tracked) {
 
 module.exports = {
   LUCY_BOT_ID, PENDING_TTL, pendingHunts,
-  parseFinds, parseFoundList, parseCatch, rankFromName, stripPrefix, prettyName, usernameFrom,
+  parseFinds, parseFoundList, parseCatch, rankFromName, stripPrefix, prettyName, displayPetName, usernameFrom,
   resolveMember, attributeEntry, lookupAnimal, notifyCatch, notifyHunt, handleMessage,
 };
