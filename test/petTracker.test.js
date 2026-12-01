@@ -41,6 +41,8 @@ describe('petTracker parse', () => {
     assert.equal(tracker.rankFromName('cdog'), 'common');
     assert.equal(tracker.stripPrefix('cdog'), 'Dog');
     assert.equal(tracker.rankFromName('hbee'), 'hidden');
+    assert.equal(tracker.rankFromName('pgorilla'), 'patreon');
+    assert.equal(tracker.rankFromName('cpgorilla'), 'cpatreon');
     assert.equal(tracker.rankFromName('dog'), 'unknown', 'nama pendek tidak ditebak');
   });
 
@@ -59,6 +61,8 @@ describe('petTrack rank letters & command alias', () => {
   it('menormalisasi huruf rank', () => {
     assert.deepEqual(normalizeRanks(['S', 'M', 'H']), ['special', 'mythic', 'hidden']);
     assert.deepEqual(normalizeRanks(['special', 'mitik', 'x']), ['special', 'mythic']);
+    assert.deepEqual(normalizeRanks(['CP', 'P', 'D']), ['cpatreon', 'patreon', 'distorted']);
+    assert.deepEqual(normalizeRanks(['B']), [], 'Botrank tidak dipakai');
   });
 
   it('dpt dikenali sebagai pettrack (rawSub=pt)', () => {
