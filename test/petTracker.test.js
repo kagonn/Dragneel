@@ -73,6 +73,14 @@ describe('petTrack rank letters & command alias', () => {
     assert.deepEqual(normalizeRanks(['B']), [], 'Botrank tidak dipakai');
   });
 
+  it('memakai token emoji rank asli (bukan unicode)', () => {
+    const { rankEmoji } = require('../src/utils/petRanks');
+    assert.equal(rankEmoji('special'), '<:special:1524011571062243469>');
+    assert.equal(rankEmoji('hidden'), '<a:hidden:1541933814690087002>');
+    assert.equal(rankEmoji('cpatreon'), '<a:cpatreon:1541932219772313661>');
+    assert.ok(rankEmoji('epic').startsWith('<'), 'epic harus emoji custom');
+  });
+
   it('dpt dikenali sebagai pettrack (rawSub=pt)', () => {
     assert.deepEqual(parsePrefixInput('dpt', 'd'), { sub: 'pettrack', rawSub: 'pt', args: [] });
     assert.deepEqual(
