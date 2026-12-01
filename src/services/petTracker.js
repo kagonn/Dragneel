@@ -210,6 +210,8 @@ async function handleMessage(message) {
   const caught = parseCatch(message);
   const finds = caught ? [caught] : parseFinds(message);
   if (!finds || !finds.length) return false;
+  // "with gems" = hunt memakai gem (baris "hunt diperkuat oleh …").
+  const withGems = /diperkuat oleh/i.test(messageText(message));
   if (caught) {
     const tokens = [caught.emoji, caught.rankEmoji].filter(Boolean);
     await animalDex.mirrorEmojiTokens(tokens).catch(() => {});
@@ -233,6 +235,7 @@ async function handleMessage(message) {
     channelId: message.channelId,
     messageId: message.id,
     foundAt: Number(message.createdTimestamp) || Date.now(),
+    withGems,
     finds: tracked,
   });
   if (caught) await notifyCatch(message, entry, caught).catch(() => {});

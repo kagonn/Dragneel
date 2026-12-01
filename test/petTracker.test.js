@@ -112,6 +112,14 @@ describe('petTrack filters', () => {
     assert.equal(filters.to, Date.UTC(2026, 11, 1) - 7 * 3600 * 1000 + 24 * 3600 * 1000 - 1);
   });
 
+  it('filter gems / nogems', () => {
+    assert.equal(parseFilters(['gems']).gems, true);
+    assert.equal(parseFilters(['nogems']).gems, false);
+    assert.equal(parseFilters(['R', 'gems']).gems, true);
+    assert.equal(parseFilters(['gems:with']).gems, true);
+    assert.equal(parseFilters(['gems:without']).gems, false);
+  });
+
   it('startOfDayWib mendukung DD-MM-YYYY', () => {
     assert.equal(startOfDayWib('01-11-2026'), Date.UTC(2026, 10, 1) - 7 * 3600 * 1000);
   });

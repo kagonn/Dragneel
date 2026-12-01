@@ -15,6 +15,7 @@ function helpText(prefix) {
     '🐾 **Pet Tracker** — catat pet yang kamu temukan saat hunt (global, lintas server).',
     `\`${prefix}pt\` — lihat catchlist`,
     `\`${prefix}pt L M\` — track & tampilkan rank Legendary + Mythic`,
+    `\`${prefix}pt gems\` / \`${prefix}pt nogems\` — filter with/without gems`,
     `\`${prefix}pt add S\` / \`${prefix}pt remove S\` — tambah/hapus rank yang di-track`,
     `\`${prefix}pt on\` / \`${prefix}pt off\` — aktif/nonaktif`,
     `\`${prefix}pt status\` — lihat konfigurasi`,
@@ -55,9 +56,12 @@ function startOfDayWib(value) {
 }
 
 function parseFilters(args) {
-  const filters = { ranks: [], rank: null, from: null, to: null, page: 1 };
+  const filters = { ranks: [], rank: null, from: null, to: null, page: 1, gems: undefined };
   for (const arg of args || []) {
-    const match = /^(rank|from|to|page)[:=](.+)$/i.exec(arg);
+    const token = String(arg).toLowerCase();
+    if (['gems', 'withgems', 'gem', 'with-gems'].includes(token)) { filters.gems = true; continue; }
+    if (['nogems', 'withoutgems', 'nogem', 'without-gems', 'tanpagems'].includes(token)) { filters.gems = false; continue; }
+    const match = /^(rank|from|to|page|gems)[:=](.+)$/i.exec(arg);
     if (!match) continue;
     const key = match[1].toLowerCase();
     const value = match[2].trim();
@@ -67,6 +71,8 @@ function parseFilters(args) {
     else if (key === 'to') {
       const start = startOfDayWib(value);
       if (start != null) filters.to = start + 24 * 60 * 60 * 1000 - 1;
+    } else if (key === 'gems') {
+      filters.gems = ['with', 'ya', 'true', '1'].includes(value.toLowerCase());
     }
   }
   return filters;
@@ -77,8 +83,10 @@ function filterLabel(filters, specialTokens = {}) {
   if (filters.ranks && filters.ranks.length) rankPart = `rank=${filters.ranks.map(rank => rankEmoji(rank, specialTokens)).join(' ')}`;
   else if (filters.rank) rankPart = `rank=${rankEmoji(filters.rank, specialTokens)}`;
   else rankPart = 'semua rank';
+  const gemPart = filters.gems === true ? 'gems=with 💎' : filters.gems === false ? 'gems=without 🎯' : 'gems=semua';
   return [
     rankPart,
+    gemPart,
     filters.from != null ? `dari ${formatDate(filters.from)}` : 'awal',
     filters.to != null ? `sampai ${formatDate(filters.to)}` : 'sekarang',
   ].join(', ');
@@ -88,13 +96,14 @@ function buttonId(page, filters) {
   const rankParam = filters.ranks && filters.ranks.length ? filters.ranks.join(',') : (filters.rank || '-');
   const from = filters.from != null ? String(filters.from) : '-';
   const to = filters.to != null ? String(filters.to) : '-';
-  return BUTTON_PREFIX + page + ':' + rankParam + ':' + from + ':' + to;
+  const gemParam = filters.gems === true ? '1' : filters.gems === false ? '0' : '-';
+  return BUTTON_PREFIX + page + ':' + rankParam + ':' + from + ':' + to + ':' + gemParam;
 }
 
 function buildView({ userId, displayName, avatar, filters, prefix }) {
   const config = storage.getConfig(userId);
   const specialTokens = storage.rankEmojiMap();
-  const query = { ranks: filters.ranks, rank: filters.rank, from: filters.from, to: filters.to };
+  const query = { ranks: filters.ranks, rank: filters.rank, gems: filters.gems, from: filters.from, to: filters.to };
   const total = storage.countFinds(userId, query);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(Math.max(1, Number(filters.page) || 1), pages);
@@ -105,7 +114,8 @@ function buildView({ userId, displayName, avatar, filters, prefix }) {
       const n = offset + index + 1;
       const url = `https://discord.com/channels/${row.guild_id}/${row.channel_id}/${row.message_id}`;
       const rankToken = row.rank_emoji || rankEmoji(row.rank, specialTokens);
-      return `**(${n})** ${row.emoji} ${rankToken} — [link](${url}) on <t:${Math.floor(row.found_at / 1000)}:s>`;
+      const gemIcon = row.with_gems ? '💎' : '🎯';
+      return `**(${n})** ${row.emoji} ${rankToken} ${gemIcon} — [link](${url}) on <t:${Math.floor(row.found_at / 1000)}:s>`;
     }).join('\n')
     : '_Belum ada catch._';
   if (!config.enabled || !config.ranks.length) {
@@ -123,7 +133,7 @@ function buildView({ userId, displayName, avatar, filters, prefix }) {
         `**Total:** ${total} entri`,
       ].join('\n'),
     })
-    .setFooter({ text: `Page ${page}/${pages} (${total} entri)` });
+    .setFooter({ text: `Page ${page}/${pages} (${total} entri) · 💎 gems · 🎯 no gems` });
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder()
       .setCustomId(buttonId(page - 1, filters))
@@ -202,17 +212,14 @@ async function handlePetTrackCommand(message, args, prefix, deps = {}) {
     return send(message, { content: `🗑️ Catchlist rank ${rankEmojis(ranks, storage.rankEmojiMap())} dihapus (${removed} entri).` });
   }
 
-  // Filter lama: rank:... from:... to:... page:...
-  if (/^(rank|from|to|page)[:=]/i.test(args[0] || '')) {
-    const { embed, components } = renderView(message, prefix, parseFilters(args));
-    return send(message, { embeds: [embed], components });
-  }
-
-  // `dpt L M` — set rank yang di-track + tampilkan yang tersimpan untuk rank itu.
+  // Filter/rank: `dpt L M`, `dpt gems`, `dpt L M gems`, `dpt rank:...`, dst.
+  const filters = parseFilters(args);
   const ranks = normalizeRanks(args);
-  if (ranks.length) {
-    storage.setConfig(userId, { enabled: true, ranks });
-    const { embed, components } = renderView(message, prefix, { ranks, page: 1 });
+  const hasFilter = ranks.length || filters.gems !== undefined || filters.rank || filters.from != null || filters.to != null || filters.page > 1;
+  if (hasFilter) {
+    const viewFilters = { ...filters, ranks: ranks.length ? ranks : filters.ranks };
+    if (ranks.length) storage.setConfig(userId, { enabled: true, ranks });
+    const { embed, components } = renderView(message, prefix, viewFilters);
     return send(message, { embeds: [embed], components });
   }
 
@@ -241,6 +248,7 @@ async function handleButton(interaction) {
     rank: null,
     from: parts[3] && parts[3] !== '-' ? Number(parts[3]) : null,
     to: parts[4] && parts[4] !== '-' ? Number(parts[4]) : null,
+    gems: parts[5] === '1' ? true : parts[5] === '0' ? false : undefined,
   };
   const displayName = interaction.member?.displayName || interaction.user?.username || 'User';
   const avatar = typeof interaction.user?.displayAvatarURL === 'function' ? interaction.user.displayAvatarURL() : undefined;
