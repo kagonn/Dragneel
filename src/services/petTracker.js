@@ -210,6 +210,12 @@ function prunePending(now = Date.now()) {
 }
 
 async function attributeEntry(message) {
+  // Nama hunter di header hunt paling akurat; pakai bila member bisa di-resolve.
+  const name = usernameFrom(messageText(message));
+  const member = resolveMember(message.guild, name);
+  if (member) {
+    return { userId: member.id, name: member.displayName || member.user?.username || name, messageId: null };
+  }
   const key = pendingKey(message.guildId, message.channelId);
   const entry = pendingHunts.get(key);
   if (entry && Date.now() - entry.at <= PENDING_TTL) return entry;
@@ -221,9 +227,7 @@ async function attributeEntry(message) {
       }
     } catch { /* reference tidak bisa diambil */ }
   }
-  const member = resolveMember(message.guild, usernameFrom(messageText(message)));
-  if (!member) return null;
-  return { userId: member.id, name: member.displayName || member.user?.username || '', messageId: null };
+  return null;
 }
 
 async function handleMessage(message) {
@@ -263,7 +267,15 @@ async function handleMessage(message) {
   const config = storage.getConfig(entry.userId);
   if (!config.enabled || !config.ranks.length) return false;
   const tracked = finds.filter(find => config.ranks.includes(find.rank));
-  if (!tracked.length) return false;
+  if (!tracked.length) {
+    // Log hanya bila ada pet custom (special/patreon/dll) agar tidak spam.
+    if (finds.some(find => String(find.emoji).startsWith('<'))) {
+      console.log('[PetTracker] no match msg=' + message.id + ' user=' + entry.userId
+        + ' found=' + [...new Set(finds.map(find => find.rank))].join(',')
+        + ' tracked=' + config.ranks.join(','));
+    }
+    return false;
+  }
   storage.recordFinds({
     userId: entry.userId,
     guildId: message.guildId,
