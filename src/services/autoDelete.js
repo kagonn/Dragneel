@@ -68,6 +68,16 @@ function matchesContent(content, match, keywords) {
   return list.some(keyword => lower.includes(keyword.toLowerCase()));
 }
 
+// Pengecualian: pesan tidak dihapus bila ID-nya ada di `keepIds` atau isinya
+// cocok dengan `keepKeywords`. Berlaku untuk human maupun bot.
+function matchesKeep(message, config) {
+  const ids = normalizeIds(config?.keepIds);
+  if (ids.includes(String(message?.id || ''))) return true;
+  const keywords = normalizeKeywords(config?.keepKeywords);
+  if (!keywords.length) return false;
+  return matchesContent(message?.content, normalizeMatch(config?.keepMatch), keywords);
+}
+
 function isCommandMessage(message, prefix) {
   if (!prefix) return false;
   return matchPrefix(message?.content || '', prefix) !== null;
@@ -79,6 +89,7 @@ function shouldDelete(message, config, prefix) {
   if (!message.guildId || message.system) return false;
   const channelIds = Array.isArray(config.channelIds) ? config.channelIds : [];
   if (!channelIds.includes(message.channelId)) return false;
+  if (matchesKeep(message, config)) return false;
   if (config.ignoreCommands && isCommandMessage(message, prefix)) return false;
   if (!matchesFrom(message, config.from)) return false;
   if (!matchesBot(message, config)) return false;
@@ -107,12 +118,18 @@ function describe(config) {
   const botMode = normalizeBotMode(c.botMode);
   const botIds = normalizeIds(c.botIds);
   const botLabel = { off: 'nonaktif', include: 'hanya bot di daftar', exclude: 'semua bot kecuali daftar' }[botMode];
+  const keepIds = normalizeIds(c.keepIds);
+  const keepKeywords = normalizeKeywords(c.keepKeywords);
+  const keepParts = [];
+  if (keepIds.length) keepParts.push('ID ' + keepIds.map(id => '`' + id + '`').join(', '));
+  if (keepKeywords.length) keepParts.push('isi ' + keepKeywords.map(k => '`' + k + '`').join(', '));
   return [
     `**Auto Delete:** ${c.enabled ? 'aktif' : 'nonaktif'}`,
     `**Channel target:** ${(c.channelIds || []).length ? c.channelIds.map(id => `<#${id}>`).join(', ') : '-'}`,
     `**Dari:** ${fromLabel}`,
     `**Filter bot:** ${botLabel}${botIds.length ? ' — ' + botIds.map(id => '`' + id + '`').join(', ') : ''}`,
     `**Cocok isi:** ${matchLabel}${keywords.length ? ' — ' + keywords.map(k => '`' + k + '`').join(', ') : ' (kosong = semua pesan)'}`,
+    `**Dikecualikan:** ${keepParts.length ? keepParts.join(' • ') : '-'}`,
     `**Jeda hapus:** ${Math.max(0, Number(c.delaySeconds) || 0)} detik`,
     `**Abaikan perintah:** ${c.ignoreCommands ? 'ya' : 'tidak'}`,
   ].join('\n');
@@ -120,6 +137,6 @@ function describe(config) {
 
 module.exports = {
   FROMS, MATCHES, BOT_MODES, normalizeFrom, normalizeMatch, normalizeKeywords,
-  normalizeBotMode, normalizeIds, matchesFrom, matchesBot, matchesContent,
+  normalizeBotMode, normalizeIds, matchesFrom, matchesBot, matchesContent, matchesKeep,
   isCommandMessage, shouldDelete, handleMessage, describe,
 };

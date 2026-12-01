@@ -83,6 +83,28 @@ describe('autoDelete command parseBotIds', () => {
   });
 });
 
+describe('autoDelete pengecualian (keep)', () => {
+  const K = '999999999999999999';
+
+  it('keepIds mencegah penghapusan', () => {
+    assert.equal(ad.shouldDelete(msg({ id: K }), { ...base, keepIds: [K] }, 'd'), false);
+    assert.equal(ad.shouldDelete(msg({ id: K }), { ...base, keepIds: [] }, 'd'), true);
+  });
+
+  it('keepKeywords mencegah penghapusan', () => {
+    assert.equal(ad.shouldDelete(msg({ content: 'pin penting' }), { ...base, keepKeywords: ['penting'] }, 'd'), false);
+    assert.equal(ad.shouldDelete(msg({ content: 'biasa' }), { ...base, keepKeywords: ['penting'] }, 'd'), true);
+  });
+
+  it('parseMessageIds menerima link dan ID', () => {
+    const { parseMessageIds } = require('../src/commands/autoDelete');
+    assert.deepEqual(
+      parseMessageIds(['https://discord.com/channels/111111111111111111/222222222222222222/333333333333333333', '444444444444444444', 'nope']),
+      ['333333333333333333', '444444444444444444'],
+    );
+  });
+});
+
 describe('autoDelete shouldDelete', () => {
   it('menghormati channel, from, isi, dan abaikan perintah', () => {
     assert.equal(ad.shouldDelete(msg(), base, 'd'), true);
