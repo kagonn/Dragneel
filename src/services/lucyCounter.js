@@ -430,8 +430,20 @@ async function handleCommand(message) {
   const rest = matchPrefix(text, prefix);
   if (rest === null) return false;
   const commandParts = rest.trim().split(/\s+/);
-  const command = (commandParts[0] || '').toLowerCase();
-  const subcommand = (commandParts[1] || '').toLowerCase();
+  let command = (commandParts[0] || '').toLowerCase();
+  let subcommand = (commandParts[1] || '').toLowerCase();
+  // Bentuk terpisah yang ramah user: `l servers` / `lucy servers` (= lservers),
+  // `l count` / `l countall`.
+  const SPACED_COMMANDS = {
+    l: { servers: 'lservers', server: 'lservers', serverlb: 'lservers', count: 'lcount', countd: 'lcount', countall: 'lcountall' },
+    lucy: { servers: 'lservers', server: 'lservers', serverlb: 'lservers', count: 'lcount', countall: 'lcountall' },
+  };
+  const spaced = SPACED_COMMANDS[command]?.[subcommand];
+  if (spaced) {
+    command = spaced;
+    commandParts.splice(0, 2, spaced);
+    subcommand = (commandParts[1] || '').toLowerCase();
+  }
   const badDate = value => message.reply(`Tanggal tidak dikenali: **${value}**. Contoh: \`${prefix}lcount 5 nov\`.`);
   if (['lcount', 'lcountd', 'lcountall', 'lucycount'].includes(command) ||
       (command === 'lucy' && subcommand === 'count')) {
