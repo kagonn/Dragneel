@@ -46,6 +46,14 @@ describe('petTracker parse', () => {
     assert.equal(tracker.rankFromName('dog'), 'unknown', 'nama pendek tidak ditebak');
   });
 
+  it('parseCatch membaca rank + pet dari pesan catch tunggal', () => {
+    const catchMsg = '**🌱 | ឵឵** spent 5 <:cowoncy:416043450337853441> and caught a **special** <:special:427935192137859073> <a:2026sept_midautumn:1544270989716627538>!\n<:blank:427371936482328596> **|** <:sue:842340961379549214> gained **500xp**!';
+    const caught = tracker.parseCatch(msg({ content: catchMsg }));
+    assert.equal(caught.rank, 'special');
+    assert.equal(caught.petName, '2026sept_midautumn');
+    assert.equal(caught.emoji, '<a:2026sept_midautumn:1544270989716627538>');
+  });
+
   it('parseFoundList campuran shortcode dan emoji custom', () => {
     const finds = tracker.parseFoundList(':bee: <a:dgorilla:123> :bug:');
     assert.deepEqual(finds.map(f => f.petName), ['Bee', 'Gorilla', 'Bug']);
