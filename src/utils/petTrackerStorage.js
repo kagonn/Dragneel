@@ -25,6 +25,7 @@ const SCHEMA = `
     emoji TEXT NOT NULL,
     rank TEXT NOT NULL,
     rank_emoji TEXT,
+    with_gems INTEGER NOT NULL DEFAULT 0,
     found_at INTEGER NOT NULL,
     UNIQUE(message_id, slot)
   );
@@ -53,18 +54,21 @@ function getDb() {
   if (!columns.some(column => column.name === 'rank_emoji')) {
     db.exec('ALTER TABLE pet_finds ADD COLUMN rank_emoji TEXT');
   }
+  if (!columns.some(column => column.name === 'with_gems')) {
+    db.exec('ALTER TABLE pet_finds ADD COLUMN with_gems INTEGER NOT NULL DEFAULT 0');
+  }
   return db;
 }
 
 // Simpan hasil hunt. `finds` berurutan; `slot` menjaga urutan dan mencegah
 // duplikat saat pesan yang sama diproses ulang (create lalu update).
-function recordFinds({ userId, guildId, channelId, messageId, foundAt, finds }) {
+function recordFinds({ userId, guildId, channelId, messageId, foundAt, withGems, finds }) {
   if (!userId || !messageId || !Array.isArray(finds) || !finds.length) return 0;
   const database = getDb();
   const stmt = database.prepare(`
     INSERT OR IGNORE INTO pet_finds
-      (user_id, guild_id, channel_id, message_id, slot, pet_key, pet_name, emoji, rank, rank_emoji, found_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (user_id, guild_id, channel_id, message_id, slot, pet_key, pet_name, emoji, rank, rank_emoji, with_gems, found_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   let inserted = 0;
   database.exec('BEGIN');
@@ -74,7 +78,7 @@ function recordFinds({ userId, guildId, channelId, messageId, foundAt, finds }) 
       const result = stmt.run(
         userId, guildId || '', channelId || '', messageId, slot,
         find.petKey || '', find.petName || '', find.emoji || find.petName || '',
-        find.rank || 'normal', find.rankEmoji || null, Number(foundAt) || Date.now(),
+        find.rank || 'normal', find.rankEmoji || null, withGems ? 1 : 0, Number(foundAt) || Date.now(),
       );
       inserted += Number(result.changes) || 0;
     });
@@ -97,6 +101,8 @@ function buildWhere(userId, options = {}) {
     where += ' AND rank = ?';
     params.push(String(options.rank));
   }
+  if (options.gems === true) where += ' AND with_gems = 1';
+  else if (options.gems === false) where += ' AND with_gems = 0';
   if (Number.isFinite(options.from)) { where += ' AND found_at >= ?'; params.push(options.from); }
   if (Number.isFinite(options.to)) { where += ' AND found_at <= ?'; params.push(options.to); }
   return { where, params };
