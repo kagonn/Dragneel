@@ -1,5 +1,5 @@
 // Command catchlist Pet Tracker: `[prefix]pettrack` / `[prefix]pt` (dpt).
-// `dpt` = tampilkan catchlist; `dpt L M` = track & tampilkan rank Legendary/Mythic.
+// `dpt` = tampilkan catchlist; `dpt L M` = filter tampilan rank Legendary/Mythic.
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { getGuildSettings } = require('../utils/storage');
 const storage = require('../utils/petTrackerStorage');
@@ -14,9 +14,9 @@ function helpText(prefix) {
   return [
     '🐾 **Pet Tracker** — catat pet yang kamu temukan saat hunt (global, lintas server).',
     `\`${prefix}pt\` — lihat catchlist`,
-    `\`${prefix}pt L M\` — track & tampilkan rank Legendary + Mythic`,
+    `\`${prefix}pt L M\` — filter tampilan rank Legendary + Mythic`,
     `\`${prefix}pt gems\` / \`${prefix}pt nogems\` — filter with/without gems`,
-    `\`${prefix}pt add S\` / \`${prefix}pt remove S\` — tambah/hapus rank yang di-track`,
+    `\`${prefix}pt add S\` / \`${prefix}pt remove S\` — tambah/hapus rank di config track`,
     `\`${prefix}pt on\` / \`${prefix}pt off\` — aktif/nonaktif`,
     `\`${prefix}pt status\` — lihat konfigurasi`,
     `\`${prefix}pt delete all confirm\` — hapus semua catchlist kamu`,
@@ -119,7 +119,7 @@ function buildView({ userId, displayName, avatar, filters, prefix }) {
     }).join('\n')
     : '_Belum ada catch._';
   if (!config.enabled || !config.ranks.length) {
-    description += `\n\n_Tracker nonaktif. Atur rank dulu: \`${prefix || 'd'}pt L M\`_`;
+    description += `\n\n_Tracker nonaktif. Atur rank dulu: \`${prefix || 'd'}pt add L M\`_`;
   }
   const embed = new EmbedBuilder()
     .setAuthor({ name: `${displayName || 'User'}'s catchlist`, iconURL: avatar || undefined })
@@ -178,7 +178,7 @@ async function handlePetTrackCommand(message, args, prefix, deps = {}) {
   if (['on', 'off', 'clear', 'kosong'].includes(sub)) {
     const config = storage.getConfig(userId);
     if (sub === 'on' && !config.ranks.length) {
-      return send(message, { content: `⚠️ Belum ada rank di-track. Set dulu: \`${prefix}pt L M\`` });
+      return send(message, { content: `⚠️ Belum ada rank di-track. Set dulu: \`${prefix}pt add L M\`` });
     }
     const enabled = sub === 'on';
     const ranks = ['clear', 'kosong'].includes(sub) ? [] : config.ranks;
@@ -217,8 +217,8 @@ async function handlePetTrackCommand(message, args, prefix, deps = {}) {
   const ranks = normalizeRanks(args);
   const hasFilter = ranks.length || filters.gems !== undefined || filters.rank || filters.from != null || filters.to != null || filters.page > 1;
   if (hasFilter) {
+    // `dpt L M` hanya MEMFILTER tampilan; tidak mengubah config track.
     const viewFilters = { ...filters, ranks: ranks.length ? ranks : filters.ranks };
-    if (ranks.length) storage.setConfig(userId, { enabled: true, ranks });
     const { embed, components } = renderView(message, prefix, viewFilters);
     return send(message, { embeds: [embed], components });
   }
