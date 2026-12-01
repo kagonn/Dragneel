@@ -181,6 +181,7 @@ client.on(Events.MessageUpdate, async (oldMessage, message) => {
     blackjackHint.autoReact(message).catch(e => console.error('[BlackjackHint] update react:', e));
     minesHint.autoReact(message).catch(e => console.error('[MinesHint] update react:', e));
     weaponCalc.autoRespond(message).catch(e => console.error('[WeaponCalc] update respond:', e));
+    crateReact.autoReact(message).catch(e => console.error('[CrateReact] update:', e));
     questHelper.handleUpdate(message).catch(e => console.error('[QuestHelper] update:', e));
   } catch (e) { console.error('[MessageUpdate]', e.message); }
 });
