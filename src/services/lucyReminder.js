@@ -794,7 +794,7 @@ function helpSections(prefix) {
     {
       name: '🏆 Leaderboard',
       value: [
-        `\`${prefix} top [kategori] [rentang] [halaman] [global]\` — alias \`${prefix} t\``,
+        `\`${prefix} top [kategori] [rentang] [halaman] [global]\` — alias \`${prefix} t\`, \`${prefix} llb\`, \`${prefix} lb\``,
         `Tanpa kategori = leaderboard jumlah LUCY (penghitung yang sama dengan \`${prefix} lcount\`).`,
         'Kategori: lucy, pray, curse, battle (mencakup hunt).',
         'Rentang: 7d, all (semua waktu), atau tanggal seperti `5 nov`.',
@@ -841,7 +841,7 @@ async function handleCommand(message) {
   if (['lreminder', 'lrem'].includes(command)) return handleReminderCommand(message, prefix, parts);
   // `global`/`g` berdiri sendiri = leaderboard lintas server (default Lucy).
   if (['global', 'g'].includes(command)) return handleLeaderboardCommand(message, prefix, parts, { forceGlobal: true });
-  if (['top', 't', 'tglobal', 'tall', 'llb', 'llbboard', 'lboard'].includes(command)) {
+  if (['top', 't', 'tglobal', 'tall', 'llb', 'llbboard', 'lboard', 'lb', 'leaderboard'].includes(command)) {
     return handleLeaderboardCommand(message, prefix, parts, { forceGlobal: command === 'tglobal' || command === 'tall' });
   }
   if (['stats', 'stat', 'dstats', 'statistik', 'mystats'].includes(command)) return handleStatsCommand(message, prefix, parts);

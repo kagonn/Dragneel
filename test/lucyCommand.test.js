@@ -8,7 +8,7 @@ let tempDir;
 
 function resetModules() {
   for (const key of Object.keys(require.cache)) {
-    if (key.includes(path.sep + 'storage.js') || key.includes('lucyCounter.js')) delete require.cache[key];
+    if (key.includes(path.sep + 'storage.js') || key.includes('lucyCounter.js') || key.includes('lucyReminder.js') || key.includes('lucyActionStorage.js') || key.includes('lucyCounterStorage.js')) delete require.cache[key];
   }
 }
 
@@ -45,6 +45,19 @@ afterEach(() => {
 });
 
 describe('lucy counter command routing', () => {
+  it('menerima alias d lb dan d leaderboard untuk board Lucy', async () => {
+    const { updateGuildSettings } = require('../src/utils/storage');
+    const lucyReminder = require('../src/services/lucyReminder');
+    updateGuildSettings('guild1', s => ({ ...s, prefix: 'd', lucyCounter: { ...s.lucyCounter, enabled: true } }));
+    for (const content of ['d lb', 'd leaderboard']) {
+      const message = makeMessage(content);
+      const handled = await lucyReminder.handleCommand(message);
+      assert.strictEqual(handled, true, content);
+      assert.ok(message.payloads.length, content + ' harus membalas');
+      assert.ok(message.payloads[0].embeds?.length, content + ' harus berisi embed');
+    }
+  });
+
   it('releases messages that are not Lucy commands so other handlers can reply', async () => {
     const { updateGuildSettings } = require('../src/utils/storage');
     const lucyCounter = require('../src/services/lucyCounter');
