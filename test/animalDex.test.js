@@ -178,6 +178,30 @@ describe('dex prefix command', () => {
     assert.strictEqual(parseDexInput('!ping', '!'), null);
   });
 
+  it('filter stat posisional: dex 1 10 dan wildcard *', async () => {
+    const { buildDexResponse } = require('../src/services/animalDex');
+    const dexStore = require('../src/utils/animalDexStorage');
+    const base = {
+      nickname: null, rank: 'rare', quantity: null, alias: null, points: null, sell: null,
+      sacrifice: null, role: null, weapons: null, rarity: null, imageUrl: null, emojiName: null, statTokens: {},
+    };
+    dexStore.upsertAnimal({ ...base, nameKey: 'statmatch', name: 'StatMatch', stats: { hp: 1, attack: 10, protection: 0, wisdom: 0, magic: 0, mr: 0 } });
+    dexStore.upsertAnimal({ ...base, nameKey: 'statother', name: 'StatOther', stats: { hp: 2, attack: 10, protection: 0, wisdom: 0, magic: 0, mr: 0 } });
+
+    const res = await buildDexResponse('1 10');
+    assert.match(res.embeds[0].data.title, /Daftar 1 hewan yang cocok/);
+    assert.match(res.embeds[0].data.description, /StatMatch/);
+    assert.ok(!res.embeds[0].data.description.includes('StatOther'));
+    const field = res.embeds[0].data.fields[0];
+    assert.strictEqual(field.name, 'You provided the following stats:');
+    assert.match(field.value, /`1`/);
+    assert.match(field.value, /`10`/);
+    assert.ok(field.value.includes('\n'), 'stat dua baris');
+
+    const wild = await buildDexResponse('* 10 * *');
+    assert.match(wild.embeds[0].data.title, /Daftar 2 hewan yang cocok/);
+  });
+
   it('replies with a detail card for a single match and a list otherwise', async () => {
     const { captureMessage, buildDexResponse } = require('../src/services/animalDex');
     captureMessage(makeMessage(card()));
