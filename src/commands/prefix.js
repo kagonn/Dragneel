@@ -13,6 +13,7 @@ const { handleDumpCommand } = require('./messageDump');
 const { handleAutoDeleteCommand } = require('./autoDelete');
 const { handlePetTrackCommand } = require('./petTrack');
 const reminderStore = require('../utils/reminderStorage');
+const lucyActionStorage = require('../utils/lucyActionStorage');
 const reminderCategories = require('../utils/reminderCategories');
 const reminderValidate = require('../utils/reminderValidate');
 
@@ -350,6 +351,10 @@ async function handlePrefixCommand(message, tracker, deps = {}) {
     }
     const enabled = action === 'on';
     updateGuildSettings(message.guildId, old => ({ ...old, lucyCounter: { ...old.lucyCounter, enabled } }));
+    // Cooldown lama bisa menahan aksi pertama setelah counter dinyalakan lagi.
+    if (enabled) {
+      try { lucyActionStorage.clearCooldowns(message.guildId); } catch (error) { console.warn('[LucyCounter] clear cooldowns:', error.message); }
+    }
     return _sendText(message, enabled
       ? '✅ Counter Lucy diaktifkan untuk server ini. Semua aksi (pray, curse, battle, hunt) dan mention Lucy kembali dihitung.'
       : '🔕 Counter Lucy dimatikan untuk server ini. Aktivitas tidak lagi dihitung atau dicatat.');

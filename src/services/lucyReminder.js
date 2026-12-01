@@ -947,7 +947,11 @@ async function handleAction(message, action) {
     if (now >= readyAt) {
       store.recordAction({ guildId: message.guildId, userId, name, day: dayKey(new Date(now)), action });
       store.setCooldown(message.guildId, userId, kind, now + info.waitMs);
+    } else {
+      console.log('[LucyCounter] aksi ' + action + ' user ' + userId + ' dilewati: cooldown ' + Math.ceil((readyAt - now) / 1000) + 's');
     }
+  } else {
+    console.log('[LucyCounter] aksi ' + action + ' user ' + userId + ' dilewati: counter OFF');
   }
 
   // Aksi user TIDAK dibalas. Balasan sebelumnya memakai teks yang sama persis
