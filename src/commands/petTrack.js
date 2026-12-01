@@ -58,6 +58,7 @@ function helpText(prefix) {
     `\`${prefix} pettrack list\` — lihat catchlist`,
     `\`${prefix} pettrack list rank:fabled from:2026-11-01 to:2026-12-01 page:2\` — filter`,
     `\`${prefix} pettrack reset confirm\` — hapus semua catchlist kamu`,
+    `\`${prefix} pettrack reset all confirm\` — (admin) hapus semua catchlist semua user`,
     '',
     'Huruf rank: C common, U uncommon, R rare, E epic, M mythic, L legendary, F fabled, S special, H hidden, D distorted, CP cpatreon, P patreon, N normal.',
   ].join('\n');
@@ -206,7 +207,18 @@ async function handlePetTrackCommand(message, args, prefix, deps = {}) {
   }
 
   if (['reset', 'hapus', 'clear'].includes(sub)) {
-    if ((args[1] || '').toLowerCase() !== 'confirm') {
+    const target = (args[1] || '').toLowerCase();
+    if (['all', 'semua'].includes(target)) {
+      if (!deps.admin) {
+        return send(message, { content: '⛔ Hanya admin server atau developer yang bisa reset semua user.' });
+      }
+      if ((args[2] || '').toLowerCase() !== 'confirm') {
+        return send(message, { content: `⚠️ Ini akan menghapus **SEMUA** catchlist semua user. Jalankan \`${prefix} pettrack reset all confirm\` untuk lanjut.` });
+      }
+      const removed = storage.clearAll();
+      return send(message, { content: `🗑️ Semua catchlist dihapus (${removed} entri, semua user).` });
+    }
+    if (target !== 'confirm') {
       return send(message, { content: `⚠️ Ini akan menghapus **semua** catchlist kamu. Jalankan \`${prefix} pettrack reset confirm\` untuk lanjut.` });
     }
     const removed = storage.clearFinds(userId);
