@@ -21,7 +21,24 @@ const RANK_ALIASES = {
 // rank asli (custom) yang sudah di-mirror dari Lucy.
 const RANK_QUALITY = { common: 10, uncommon: 30, rare: 50, epic: 70, mythic: 87, legendary: 96.5, fabled: 99.5 };
 
-// Fallback unicode HANYA dipakai bila emoji rank asli tidak tersedia.
+// Token emoji rank resmi (dipakai bila hasil mirror tidak tersedia).
+const RANK_TOKENS = {
+  common: '<:common:1521986808169369700>',
+  uncommon: '<:uncommon:1521986825307029614>',
+  rare: '<:rare:1521986845213458482>',
+  epic: '<:epic:1521986864444084224>',
+  mythic: '<:mythic:1521986888246755448>',
+  legendary: '<a:legendary:1521986904222990356>',
+  fabled: '<a:fabled:1521986967674290411>',
+  special: '<:special:1524011571062243469>',
+  hidden: '<a:hidden:1541933814690087002>',
+  distorted: '<a:distorted:1541933796491006003>',
+  cpatreon: '<a:cpatreon:1541932219772313661>',
+  patreon: '<:patreon:1541932179817504822>',
+};
+const GEM = '<a:gem:1522265989046210710>';
+
+// Fallback unicode HANYA dipakai bila token emoji rank pun tidak tersedia.
 const RANK_EMOJI = {
   normal: '🐾', common: '⚪', uncommon: '🟢', rare: '🔵', epic: '🟣',
   mythic: '🟠', legendary: '🟡', fabled: '🔴', special: '⭐', hidden: '👻',
@@ -41,12 +58,17 @@ function normalizeRanks(inputs) {
 // Emoji rank asli: standar lewat battleEmoji (custom), khusus lewat token yang
 // tersimpan dari pesan catch (`specialTokens`), fallback unicode.
 function rankEmoji(rank, specialTokens = {}) {
-  if (RANK_QUALITY[rank] != null) return battleEmoji.rankEmoji(RANK_QUALITY[rank]);
-  return specialTokens[rank] || RANK_EMOJI[rank] || rank;
+  const token = specialTokens[rank] || RANK_TOKENS[rank];
+  if (RANK_QUALITY[rank] != null) {
+    const resolved = battleEmoji.rankEmoji(RANK_QUALITY[rank]);
+    // Hasil mirror/source battleEmoji dipakai hanya bila berupa emoji custom.
+    return resolved && resolved.startsWith('<') ? resolved : (token || resolved);
+  }
+  return token || RANK_EMOJI[rank] || rank;
 }
 
 function rankEmojis(ranks, specialTokens = {}) {
   return (ranks || []).map(rank => rankEmoji(rank, specialTokens)).join(' ');
 }
 
-module.exports = { RANK_ALIASES, RANK_EMOJI, RANK_QUALITY, normalizeRanks, rankEmoji, rankEmojis };
+module.exports = { RANK_ALIASES, RANK_EMOJI, RANK_TOKENS, RANK_QUALITY, GEM, normalizeRanks, rankEmoji, rankEmojis };
