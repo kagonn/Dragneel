@@ -50,5 +50,7 @@ describe('crateReact rank detection', () => {
   it('mengabaikan pesan yang bukan crate atau bukan Lucy', () => {
     assert.equal(crate.highestRank(msg('halo <:erstaff:1541882411082850494>')), null);
     assert.equal(crate.highestRank(msg(CRATE, '123')), null);
+    const hunt = '**🌱 | Spicyboy.**, hunt diperkuat oleh <a:fgem3:1>`[880/1000]`\n**<:blank:9> |** Kamu menemukan: :bee: :bug:';
+    assert.equal(crate.highestRank(msg(hunt)), null, 'pesan hunt bukan crate');
   });
 });
