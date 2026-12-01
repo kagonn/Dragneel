@@ -96,10 +96,10 @@ function parseFoundList(listText) {
   let match;
   while ((match = re.exec(String(listText || '')))) {
     if (match[1] && match[2]) {
-      finds.push({ petKey: match[2], petName: stripPrefix(match[1]), emoji: match[0], rank: rankFromName(match[1]) });
+      finds.push({ slot: finds.length, petKey: match[2], petName: stripPrefix(match[1]), emoji: match[0], rank: rankFromName(match[1]) });
     } else if (match[3]) {
       const shortcode = match[3].toLowerCase();
-      finds.push({ petKey: shortcode, petName: prettyName(shortcode), emoji: ':' + shortcode + ':', rank: 'normal' });
+      finds.push({ slot: finds.length, petKey: shortcode, petName: prettyName(shortcode), emoji: ':' + shortcode + ':', rank: 'normal' });
     }
   }
   return finds;
@@ -120,8 +120,9 @@ function usernameFrom(text) {
 
 function resolveMember(guild, name) {
   const lower = String(name || '').toLowerCase();
-  if (!lower || !guild?.members?.cache) return null;
-  return guild.members.cache.find(member =>
+  const cache = guild?.members?.cache;
+  if (!lower || !cache || typeof cache.find !== 'function') return null;
+  return cache.find(member =>
     member.user?.username?.toLowerCase() === lower ||
     member.displayName?.toLowerCase() === lower ||
     member.nickname?.toLowerCase() === lower) || null;
@@ -165,19 +166,24 @@ async function handleMessage(message) {
   const finds = parseFinds(message);
   if (!finds) return false;
   const userId = await attributeUser(message);
+  pendingHunts.delete(pendingKey(message.guildId, message.channelId));
   if (!userId) {
     console.warn('[PetTracker] hasil hunt tanpa user; pesan ' + (message.id || '?'));
     return false;
   }
+  // Default NONAKTIF: hanya merekam setelah user mengatur rank yang di-track.
+  const config = storage.getConfig(userId);
+  if (!config.enabled || !config.ranks.length) return false;
+  const tracked = finds.filter(find => config.ranks.includes(find.rank));
+  if (!tracked.length) return false;
   storage.recordFinds({
     userId,
     guildId: message.guildId,
     channelId: message.channelId,
     messageId: message.id,
     foundAt: Number(message.createdTimestamp) || Date.now(),
-    finds,
+    finds: tracked,
   });
-  pendingHunts.delete(pendingKey(message.guildId, message.channelId));
   return true;
 }
 

@@ -1,7 +1,8 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const tracker = require('../src/services/petTracker');
-const { parseFilters, startOfDayWib } = require('../src/commands/petTrack');
+const { parseFilters, startOfDayWib, normalizeRanks } = require('../src/commands/petTrack');
+const { parsePrefixInput } = require('../src/commands/prefix');
 
 const LUCY = '1438615298012872817';
 
@@ -51,6 +52,21 @@ describe('petTracker parse', () => {
 
   it('mengambil username dari header hunt', () => {
     assert.equal(tracker.usernameFrom('**🌱 | nnneozen**, hunt diperkuat oleh x'), 'nnneozen');
+  });
+});
+
+describe('petTrack rank letters & command alias', () => {
+  it('menormalisasi huruf rank', () => {
+    assert.deepEqual(normalizeRanks(['S', 'M', 'H']), ['special', 'mythic', 'hidden']);
+    assert.deepEqual(normalizeRanks(['special', 'mitik', 'x']), ['special', 'mythic']);
+  });
+
+  it('dpt dikenali sebagai pettrack (rawSub=pt)', () => {
+    assert.deepEqual(parsePrefixInput('dpt', 'd'), { sub: 'pettrack', rawSub: 'pt', args: [] });
+    assert.deepEqual(
+      parsePrefixInput('d pettrack list add S M H', 'd'),
+      { sub: 'pettrack', rawSub: 'pettrack', args: ['list', 'add', 'S', 'M', 'H'] },
+    );
   });
 });
 
