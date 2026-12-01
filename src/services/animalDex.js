@@ -7,6 +7,7 @@ const { rankToken } = require('../utils/rankTokens');
 // bukan ID, supaya tahan terhadap perubahan aset Lucy.
 const STAT_EMOJI = { hp: 'hp', att: 'attack', pr: 'protection', wp: 'wisdom', mg: 'magic', mr: 'mr' };
 const STAT_LABELS = { hp: 'HP', attack: 'ATT', protection: 'PR', wisdom: 'WP', magic: 'MG', mr: 'MR' };
+const STAT_KEYS = Object.keys(STAT_LABELS);
 const STAT_ICONS = {
   hp: '<:hp:1541928276165922906>', attack: '<:att:1541928417069375498>',
   protection: '<:pr:1541928475454079077>', wisdom: '<:wp:1523723591194120354>',
@@ -609,6 +610,37 @@ function unionMatches(perQuery) {
   return out;
 }
 
+// Filter stat posisional: `dex 1 10` (hp=1, att=10), `dex * 11 * 2`
+// (att=11, wp=2). `*` = stat bebas.
+function parseStatFilter(input) {
+  const tokens = String(input || '').trim().split(/\s+/).filter(Boolean);
+  if (!tokens.length || tokens.length > STAT_KEYS.length) return null;
+  if (!tokens.every(token => token === '*' || /^\d+$/.test(token))) return null;
+  const stats = {};
+  tokens.forEach((token, index) => {
+    if (token !== '*') stats[STAT_KEYS[index]] = Number(token);
+  });
+  return { tokens, stats };
+}
+
+function matchesStats(animal, stats) {
+  return Object.entries(stats).every(([key, value]) => Number(animal.stats?.[key]) === value);
+}
+
+function formatStatFilterEmbed(filter, results) {
+  const tokenAt = index => filter.tokens[index] || '*';
+  const line = indexes => indexes
+    .map(index => STAT_ICONS[STAT_KEYS[index]] + ' `' + tokenAt(index) + '`')
+    .join(' ');
+  const statLine = line([0, 1, 2]) + '\n' + line([3, 4, 5]);
+  const names = results.map(animal => animal.name).join(', ');
+  return new EmbedBuilder()
+    .setColor(0x3498DB)
+    .setTitle(clip('📜 Daftar ' + results.length + ' hewan yang cocok', LIMITS.title))
+    .setDescription(clip(names || '_Tidak ada hewan yang cocok._', LIMITS.description))
+    .addFields({ name: 'You provided the following stats:', value: statLine, inline: true });
+}
+
 // Bangun payload balasan untuk `<prefix>dex [nama...] [-c]` / `<prefix>d ...`.
 // - Tanpa query → panduan pemakaian, bukan daftar seluruh hewan.
 // - Setiap nama cocok tepat satu hewan → tampilkan kartu detail semuanya.
@@ -621,6 +653,14 @@ function unionMatches(perQuery) {
 async function buildDexResponse(input, { prefix } = {}) {
   const rawInput = Array.isArray(input) ? input.join(' ') : String(input || '');
   const { compact, rest } = extractFlags(input);
+
+  // Filter stat posisional: `dex 1 10`, `dex * 11 * 2`.
+  const statFilter = parseStatFilter(rest);
+  if (statFilter) {
+    const results = store.listAnimals().filter(animal => matchesStats(animal, statFilter.stats));
+    return { embeds: [formatStatFilterEmbed(statFilter, results)] };
+  }
+
   const queries = toQueries(rest);
 
   // Tanpa nama sama sekali → tampilkan panduan agar user tahu cara pakai.
@@ -660,6 +700,8 @@ function formatDexUsage(prefix) {
       '• `' + p + ' dex lawliet` — kartu detail satu hewan',
       '• `' + p + ' dex lawliet buaya` — beberapa hewan sekaligus (pisah spasi/koma)',
       '• `' + p + ' dex lawliet -c` — tabel stat ringkas',
+      '• `' + p + ' dex 1 10` — cari stat hp=1, att=10 (urutan hp att pr wp mag mr)',
+      '• `' + p + ' dex * 11 * 2` — `*` = stat bebas',
       '',
       'Boleh menempel emoji hewan dari kartu Lucy, mis. `' + p + ' dex <a:lawliet:123>`.',
       'Alias perintah: `' + p + ' d`.'
@@ -668,7 +710,7 @@ function formatDexUsage(prefix) {
 
 module.exports = {
   parseAnimalCard, isAnimalCard, captureMessage, buildDexResponse,
-  formatAnimalEmbed, formatCompactTable, formatListEmbed, extractFlags, toQueries,
+  formatAnimalEmbed, formatCompactTable, formatListEmbed, formatStatFilterEmbed, extractFlags, toQueries, parseStatFilter,
   normalizeName, parseStats, STAT_LABELS, STAT_ICONS, setClient, mirrorEmojiTokens, collectEmojiTokens,
   applyEmojiMap, allEmojiTokens, animalEmoji, animalEmojiId, isRenderableToken, tokenIsLive, syncAnimalEmoji, ensureAnimalEmoji, ensureAnimalEmojis
 };
