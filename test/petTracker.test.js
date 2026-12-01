@@ -58,8 +58,8 @@ describe('petTracker parse', () => {
     assert.equal(tracker.rankFromName('cpgorilla'), 'cpatreon');
     assert.equal(tracker.rankFromName('gpanda'), 'gem');
     assert.equal(tracker.stripPrefix('gpanda'), 'Panda');
-    assert.equal(tracker.rankFromName('gorilla'), 'unknown', 'g hanya untuk spesies gem');
-    assert.equal(tracker.rankFromName('dog'), 'unknown', 'nama pendek tidak ditebak');
+    assert.equal(tracker.rankFromName('gorilla'), 'fabled', 'dex menang');
+    assert.equal(tracker.rankFromName('dog'), 'rare', 'dex menang');
   });
 
   it('parseCatch membaca rank + pet dari pesan catch tunggal', () => {
@@ -74,6 +74,13 @@ describe('petTracker parse', () => {
     const finds = tracker.parseFoundList(':bee: <a:dgorilla:123> :bug:');
     assert.deepEqual(finds.map(f => f.petName), ['Bee', 'Gorilla', 'Bug']);
     assert.deepEqual(finds.map(f => f.rank), ['common', 'distorted', 'common']);
+  });
+
+  it('rank dari dex menang atas prefiks (dowan_ha = cpatreon)', () => {
+    assert.equal(tracker.rankFromName('dowan_ha'), 'cpatreon');
+    const finds = tracker.parseFoundList('<:dowan_ha:1545621433814753401>');
+    assert.equal(finds[0].rank, 'cpatreon');
+    assert.equal(finds[0].petName, 'Dowan Ha');
   });
 
   it('membaca gem pet (gpanda) dan melewati item gem', () => {
