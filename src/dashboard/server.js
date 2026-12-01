@@ -60,7 +60,9 @@ function publicSettings(settings) {
       match: settings.autoDelete?.match || 'contains',
       keywords: Array.isArray(settings.autoDelete?.keywords) ? settings.autoDelete.keywords : [],
       delaySeconds: Number(settings.autoDelete?.delaySeconds || 0),
-      ignoreCommands: settings.autoDelete?.ignoreCommands !== false
+      ignoreCommands: settings.autoDelete?.ignoreCommands !== false,
+      botMode: ['off', 'include', 'exclude'].includes(settings.autoDelete?.botMode) ? settings.autoDelete.botMode : 'off',
+      botIds: Array.isArray(settings.autoDelete?.botIds) ? settings.autoDelete.botIds : []
     },
     family100: { enabled: settings.family100?.enabled !== false, channelId: settings.family100?.channelId || '', durationSeconds: Number(settings.family100?.durationSeconds || 0) },
     lucyCounter: { enabled: Boolean(settings.lucyCounter?.enabled), targetEnabled: Boolean(settings.lucyCounter?.targetEnabled), targetGoal: Number(settings.lucyCounter?.targetGoal || 0), targetMessage: settings.lucyCounter?.targetMessage || '🎉 Target Lucy tercapai!', targetChannelId: settings.lucyCounter?.targetChannelId || '', targetStartTime: settings.lucyCounter?.targetStartTime || '12:00', targetStopTime: settings.lucyCounter?.targetStopTime || '10:00', blacklistedChannelIds: Array.isArray(settings.lucyCounter?.blacklistedChannelIds) ? settings.lucyCounter.blacklistedChannelIds : [], whitelistedChannelIds: Array.isArray(settings.lucyCounter?.whitelistedChannelIds) ? settings.lucyCounter.whitelistedChannelIds : [] }
@@ -124,6 +126,10 @@ function validateSettings(input) {
   if (adKeywords.some(k => k.length > 200)) throw new Error('Kata kunci Auto Delete maksimal 200 karakter.');
   const adDelay = Number(ad.delaySeconds || 0);
   if (!Number.isSafeInteger(adDelay) || adDelay < 0 || adDelay > 86400) throw new Error('Jeda Auto Delete harus 0-86400 detik.');
+  const adBotMode = ['off', 'include', 'exclude'].includes(ad.botMode) ? ad.botMode : 'off';
+  const adBotIds = [...new Set(Array.isArray(ad.botIds) ? ad.botIds.map(String) : [])];
+  if (adBotIds.some(id => !/^\d{17,20}$/.test(id))) throw new Error('Daftar bot Auto Delete berisi ID yang tidak valid.');
+  if (adBotIds.length > 100) throw new Error('Maksimal 100 bot pada filter Auto Delete.');
   return {
     enabled: input.enabled,
     channelId,
@@ -146,7 +152,9 @@ function validateSettings(input) {
       match: ['contains', 'exact', 'regex'].includes(ad.match) ? ad.match : 'contains',
       keywords: adKeywords,
       delaySeconds: adDelay,
-      ignoreCommands: ad.ignoreCommands === undefined ? true : Boolean(ad.ignoreCommands)
+      ignoreCommands: ad.ignoreCommands === undefined ? true : Boolean(ad.ignoreCommands),
+      botMode: adBotMode,
+      botIds: adBotIds
     }
   };
 }

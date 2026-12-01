@@ -47,6 +47,42 @@ describe('autoDelete filter sumber', () => {
   });
 });
 
+describe('autoDelete filter bot (include/exclude)', () => {
+  const A = '111111111111111111';
+  const B = '222222222222222222';
+  const botMsg = id => msg({ author: { bot: true, id } });
+  const userMsg = msg({ author: { bot: false, id: '999999999999999999' } });
+
+  it('include = hanya bot di daftar', () => {
+    assert.equal(ad.matchesBot(botMsg(A), { botMode: 'include', botIds: [A] }), true);
+    assert.equal(ad.matchesBot(botMsg(B), { botMode: 'include', botIds: [A] }), false);
+    assert.equal(ad.matchesBot(userMsg, { botMode: 'include', botIds: [A] }), true, 'user tidak terpengaruh');
+  });
+
+  it('exclude = semua bot kecuali daftar', () => {
+    assert.equal(ad.matchesBot(botMsg(A), { botMode: 'exclude', botIds: [A] }), false);
+    assert.equal(ad.matchesBot(botMsg(B), { botMode: 'exclude', botIds: [A] }), true);
+    assert.equal(ad.matchesBot(botMsg(A), { botMode: 'off', botIds: [A] }), true);
+  });
+
+  it('shouldDelete menerapkan filter bot', () => {
+    assert.equal(ad.shouldDelete(botMsg(A), { ...base, botMode: 'include', botIds: [A] }, 'd'), true);
+    assert.equal(ad.shouldDelete(botMsg(B), { ...base, botMode: 'include', botIds: [A] }, 'd'), false);
+    assert.equal(ad.shouldDelete(botMsg(B), { ...base, botMode: 'exclude', botIds: [A] }, 'd'), true);
+    assert.equal(ad.shouldDelete(botMsg(A), { ...base, botMode: 'exclude', botIds: [A] }, 'd'), false);
+  });
+});
+
+describe('autoDelete command parseBotIds', () => {
+  it('membaca mention dan ID mentah', () => {
+    const { parseBotIds } = require('../src/commands/autoDelete');
+    assert.deepEqual(
+      parseBotIds(['<@111111111111111111>', '<@!222222222222222222>', '333333333333333333', 'nope']),
+      ['111111111111111111', '222222222222222222', '333333333333333333'],
+    );
+  });
+});
+
 describe('autoDelete shouldDelete', () => {
   it('menghormati channel, from, isi, dan abaikan perintah', () => {
     assert.equal(ad.shouldDelete(msg(), base, 'd'), true);

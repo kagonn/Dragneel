@@ -59,6 +59,8 @@ function renderSettings(settings) {
   $('auto-delete-keywords').value = (ad.keywords || []).join('\n');
   $('auto-delete-delay').value = Number(ad.delaySeconds || 0);
   $('auto-delete-ignore-commands').checked = ad.ignoreCommands !== false;
+  $('auto-delete-bot-mode').value = ad.botMode || 'off';
+  $('auto-delete-bot-ids').value = (ad.botIds || []).join('\n');
 }
 function setDonationStatus(message, bad = false) {
   const box = $('donation-status');
@@ -444,7 +446,9 @@ function collectSettings() {
       match: $('auto-delete-match').value,
       keywords: $('auto-delete-keywords').value.split(/[\r\n,]+/).map(item => item.trim()).filter(Boolean),
       delaySeconds: Number($('auto-delete-delay').value || 0),
-      ignoreCommands: $('auto-delete-ignore-commands').checked
+      ignoreCommands: $('auto-delete-ignore-commands').checked,
+      botMode: $('auto-delete-bot-mode').value,
+      botIds: $('auto-delete-bot-ids').value.split(/[\s,]+/).map(item => item.trim()).filter(Boolean)
     }
   };
 }

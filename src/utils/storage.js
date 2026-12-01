@@ -23,7 +23,7 @@ const defaults = () => ({
   autoThreadRep: { enabled: true, channelId: null, targetUserId: '1515658233174294569', amount: '50k', threadNamePrefix: 'Rep', autoArchiveDuration: 1440 },
   // Hapus otomatis pesan di channel target. `from`: all|bot|user, `match`:
   // contains|exact|regex. `keywords` kosong = semua pesan.
-  autoDelete: { enabled: false, channelIds: [], from: 'all', match: 'contains', keywords: [], delaySeconds: 0, ignoreCommands: true },
+  autoDelete: { enabled: false, channelIds: [], from: 'all', match: 'contains', keywords: [], delaySeconds: 0, ignoreCommands: true, botMode: 'off', botIds: [] },
   // Custom Reminder. `collectibles` menambah tipe collectible per server;
   // `randomImages` menyediakan sumber untuk variabel {CAT}/{DOG}.
   reminders: { collectibles: [], randomImages: { cats: [], dogs: [] } }
@@ -51,7 +51,8 @@ function mergeSettings(saved = {}) {
     autoDelete: {
       ...base.autoDelete, ...(saved.autoDelete || {}),
       channelIds: [...(saved.autoDelete?.channelIds || base.autoDelete.channelIds)],
-      keywords: [...(saved.autoDelete?.keywords || base.autoDelete.keywords)]
+      keywords: [...(saved.autoDelete?.keywords || base.autoDelete.keywords)],
+      botIds: [...(saved.autoDelete?.botIds || base.autoDelete.botIds)]
     },
     reminders: {
       ...base.reminders, ...(saved.reminders || {}),

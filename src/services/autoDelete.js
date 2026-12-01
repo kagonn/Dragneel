@@ -6,6 +6,7 @@ const { getGuildSettings, matchPrefix } = require('../utils/storage');
 
 const FROMS = ['all', 'bot', 'user'];
 const MATCHES = ['contains', 'exact', 'regex'];
+const BOT_MODES = ['off', 'include', 'exclude'];
 
 function normalizeFrom(value) {
   const v = String(value || '').toLowerCase();
@@ -22,11 +23,32 @@ function normalizeKeywords(list) {
   return [...new Set(list.map(item => String(item ?? '').trim()).filter(Boolean))];
 }
 
+function normalizeBotMode(value) {
+  const v = String(value || '').toLowerCase();
+  return BOT_MODES.includes(v) ? v : 'off';
+}
+
+function normalizeIds(list) {
+  if (!Array.isArray(list)) return [];
+  return [...new Set(list.map(id => String(id ?? '').trim()).filter(id => /^\d{17,20}$/.test(id)))];
+}
+
 function matchesFrom(message, from) {
   const isBot = Boolean(message?.author?.bot);
   if (from === 'bot') return isBot;
   if (from === 'user') return !isBot;
   return true;
+}
+
+// Filter bot berdasarkan daftar ID. Hanya berlaku untuk pesan bot; pesan user
+// tidak terpengaruh. `include` = hanya bot di daftar, `exclude` = semua bot
+// kecuali yang di daftar.
+function matchesBot(message, config) {
+  if (!message?.author?.bot) return true;
+  const mode = normalizeBotMode(config?.botMode);
+  if (mode === 'off') return true;
+  const listed = normalizeIds(config?.botIds).includes(message.author.id);
+  return mode === 'include' ? listed : !listed;
 }
 
 function matchesContent(content, match, keywords) {
@@ -59,6 +81,7 @@ function shouldDelete(message, config, prefix) {
   if (!channelIds.includes(message.channelId)) return false;
   if (config.ignoreCommands && isCommandMessage(message, prefix)) return false;
   if (!matchesFrom(message, config.from)) return false;
+  if (!matchesBot(message, config)) return false;
   return matchesContent(message.content, config.match, config.keywords);
 }
 
@@ -81,10 +104,14 @@ function describe(config) {
   const fromLabel = { all: 'semua', bot: 'bot', user: 'user' }[normalizeFrom(c.from)] || 'semua';
   const matchLabel = { contains: 'mengandung', exact: 'sama persis', regex: 'regex' }[normalizeMatch(c.match)];
   const keywords = normalizeKeywords(c.keywords);
+  const botMode = normalizeBotMode(c.botMode);
+  const botIds = normalizeIds(c.botIds);
+  const botLabel = { off: 'nonaktif', include: 'hanya bot di daftar', exclude: 'semua bot kecuali daftar' }[botMode];
   return [
     `**Auto Delete:** ${c.enabled ? 'aktif' : 'nonaktif'}`,
     `**Channel target:** ${(c.channelIds || []).length ? c.channelIds.map(id => `<#${id}>`).join(', ') : '-'}`,
     `**Dari:** ${fromLabel}`,
+    `**Filter bot:** ${botLabel}${botIds.length ? ' — ' + botIds.map(id => '`' + id + '`').join(', ') : ''}`,
     `**Cocok isi:** ${matchLabel}${keywords.length ? ' — ' + keywords.map(k => '`' + k + '`').join(', ') : ' (kosong = semua pesan)'}`,
     `**Jeda hapus:** ${Math.max(0, Number(c.delaySeconds) || 0)} detik`,
     `**Abaikan perintah:** ${c.ignoreCommands ? 'ya' : 'tidak'}`,
@@ -92,6 +119,7 @@ function describe(config) {
 }
 
 module.exports = {
-  FROMS, MATCHES, normalizeFrom, normalizeMatch, normalizeKeywords,
-  matchesFrom, matchesContent, isCommandMessage, shouldDelete, handleMessage, describe,
+  FROMS, MATCHES, BOT_MODES, normalizeFrom, normalizeMatch, normalizeKeywords,
+  normalizeBotMode, normalizeIds, matchesFrom, matchesBot, matchesContent,
+  isCommandMessage, shouldDelete, handleMessage, describe,
 };
