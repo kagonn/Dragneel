@@ -58,6 +58,19 @@ describe('lucy counter command routing', () => {
     }
   });
 
+  it('menerima h l servers dan hl servers', async () => {
+    const { updateGuildSettings } = require('../src/utils/storage');
+    const lucyCounter = require('../src/services/lucyCounter');
+    updateGuildSettings('guild1', s => ({ ...s, prefix: 'h', lucyCounter: { ...s.lucyCounter, enabled: true } }));
+    for (const content of ['h l servers', 'hl servers', 'h l server']) {
+      const message = makeMessage(content);
+      const handled = await lucyCounter.handleCommand(message);
+      assert.strictEqual(handled, true, content);
+      assert.ok(message.payloads.length, content + ' harus membalas');
+      assert.ok(message.payloads[0].embeds?.length, content + ' harus berisi embed');
+    }
+  });
+
   it('releases messages that are not Lucy commands so other handlers can reply', async () => {
     const { updateGuildSettings } = require('../src/utils/storage');
     const lucyCounter = require('../src/services/lucyCounter');
