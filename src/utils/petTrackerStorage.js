@@ -29,6 +29,12 @@ const SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS idx_pet_finds_user_time ON pet_finds(user_id, found_at);
   CREATE INDEX IF NOT EXISTS idx_pet_finds_user_rank ON pet_finds(user_id, rank);
+  -- Konfigurasi tracker per user (global). Default nonaktif sampai rank diatur.
+  CREATE TABLE IF NOT EXISTS pet_tracker_config (
+    user_id TEXT NOT NULL PRIMARY KEY,
+    enabled INTEGER NOT NULL DEFAULT 0,
+    ranks TEXT NOT NULL DEFAULT ''
+  );
 `;
 
 function getDb() {
@@ -57,7 +63,8 @@ function recordFinds({ userId, guildId, channelId, messageId, foundAt, finds }) 
   let inserted = 0;
   database.exec('BEGIN');
   try {
-    finds.forEach((find, slot) => {
+    finds.forEach((find, index) => {
+      const slot = find.slot != null ? find.slot : index;
       const result = stmt.run(
         userId, guildId || '', channelId || '', messageId, slot,
         find.petKey || '', find.petName || '', find.emoji || find.petName || '',
@@ -113,4 +120,25 @@ function clearFinds(userId) {
   return Number(result.changes) || 0;
 }
 
-module.exports = { recordFinds, listFinds, countFinds, rankCounts, clearFinds, getDb };
+function getConfig(userId) {
+  const database = getDb();
+  const row = database.prepare('SELECT enabled, ranks FROM pet_tracker_config WHERE user_id = ?').get(userId);
+  if (!row) return { enabled: false, ranks: [] };
+  return {
+    enabled: Boolean(row.enabled),
+    ranks: String(row.ranks || '').split(',').map(item => item.trim()).filter(Boolean),
+  };
+}
+
+function setConfig(userId, config = {}) {
+  const database = getDb();
+  const enabled = config.enabled ? 1 : 0;
+  const ranks = Array.isArray(config.ranks) ? [...new Set(config.ranks.map(String).filter(Boolean))] : [];
+  database.prepare(`
+    INSERT INTO pet_tracker_config (user_id, enabled, ranks) VALUES (?, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET enabled = excluded.enabled, ranks = excluded.ranks
+  `).run(userId, enabled, ranks.join(','));
+  return { enabled: Boolean(enabled), ranks };
+}
+
+module.exports = { recordFinds, listFinds, countFinds, rankCounts, clearFinds, getConfig, setConfig, getDb };

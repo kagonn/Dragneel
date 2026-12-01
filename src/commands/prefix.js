@@ -37,7 +37,7 @@ const ALIASES = {
   steal: ['steal', 'steel', 'curi', 'ambil'],
   debugmsg: ['debugmsg', 'dbgmsg', 'debug-pesan', 'dbg'],
   autodelete: ['autodelete', 'autohapus', 'adelete', 'adel'],
-  pettrack: ['pettrack', 'pettracker', 'dpt', 'petlist', 'catchlist']
+  pettrack: ['pettrack', 'pettracker', 'dpt', 'pt', 'petlist', 'catchlist']
 };
 
 function expandAliases() {
@@ -210,7 +210,7 @@ async function handlePrefixCommand(message, tracker, deps = {}) {
   }
 
   if (sub === 'pettrack') {
-    return handlePetTrackCommand(message, args, prefix, { send: _send });
+    return handlePetTrackCommand(message, args, prefix, { send: _send, rawSub: parsed.rawSub });
   }
 
   if (sub === 'team') {
