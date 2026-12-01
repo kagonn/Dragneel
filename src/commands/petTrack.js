@@ -4,6 +4,7 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ContainerBui
 const { getGuildSettings } = require('../utils/storage');
 const storage = require('../utils/petTrackerStorage');
 const { RANK_ALIASES, RANK_EMOJI, RANK_TOKENS, normalizeRanks, rankEmoji, rankEmojis } = require('../utils/petRanks');
+const { parseRange, rangeLabel } = require('../services/lucyReminder');
 
 const BUTTON_PREFIX = 'pettrack:';
 const PAGE_SIZE = 10;
@@ -45,6 +46,10 @@ function helpPayload(prefix) {
       `- \`${prefix}pt\` — lihat catchlist`,
       `- \`${prefix}pt L M\` — set (menimpa) track ke Legendary + Mythic & tampilkan`,
       `- \`${prefix}pt gems\` / \`${prefix}pt nogems\` — filter with/without gems`,
+      `- \`${prefix}pt 7d\` — 7 hari terakhir`,
+      `- \`${prefix}pt 5 nov\` — tanggal tertentu`,
+      `- \`${prefix}pt 10-18 nov\` — rentang tanggal`,
+      `- \`${prefix}pt all\` — semua waktu`,
       `- \`${prefix}pt add S\` — tambah rank ke track`,
       `- \`${prefix}pt on\` / \`${prefix}pt off\` — aktif/nonaktif`,
       `- \`${prefix}pt status\` — lihat konfigurasi`,
@@ -110,18 +115,58 @@ function parseFilters(args) {
   return filters;
 }
 
+// Pisahkan token rank, filter (rank:/from:/to:/page:/gems), dan token tanggal.
+function parseCommandArgs(args) {
+  const ranks = [];
+  const filterArgs = [];
+  const dateTokens = [];
+  for (const arg of args || []) {
+    const token = String(arg).toLowerCase();
+    if (['gems', 'withgems', 'gem', 'nogems', 'withoutgems', 'nogem', 'tanpagems'].includes(token)) {
+      filterArgs.push(arg);
+      continue;
+    }
+    if (/^(rank|from|to|page|gems)[:=]/i.test(arg)) {
+      filterArgs.push(arg);
+      continue;
+    }
+    const asRank = normalizeRanks([arg]);
+    const isShortRank = asRank.length && /^[a-z]{1,2}$/i.test(arg);
+    const isRankWord = asRank.length && Boolean(RANK_ALIASES[token]);
+    if (isShortRank || isRankWord) {
+      if (!ranks.includes(asRank[0])) ranks.push(asRank[0]);
+      continue;
+    }
+    dateTokens.push(arg);
+  }
+  return { ranks, filterArgs, dateTokens };
+}
+
+// Tanggal gaya leaderboard: 7d, 5 nov, 10-18 nov, today, all.
+function parseDateRange(tokens) {
+  const text = (tokens || []).join(' ').trim();
+  if (!text) return null;
+  const range = parseRange(text);
+  if (range.type === 'invalid') return { invalid: text };
+  if (range.type === 'alltime') return { from: null, to: null, label: rangeLabel(range) };
+  const fromKey = range.from || range.date;
+  const toKey = range.to || range.date || range.from;
+  const from = startOfDayWib(fromKey);
+  const to = startOfDayWib(toKey);
+  if (from == null || to == null) return { invalid: text };
+  return { from, to: to + 24 * 60 * 60 * 1000 - 1, label: rangeLabel(range) };
+}
+
 function filterLabel(filters, specialTokens = {}) {
   let rankPart;
   if (filters.ranks && filters.ranks.length) rankPart = `rank=${filters.ranks.map(rank => rankEmoji(rank, specialTokens)).join(' ')}`;
   else if (filters.rank) rankPart = `rank=${rankEmoji(filters.rank, specialTokens)}`;
   else rankPart = 'semua rank';
   const gemPart = filters.gems === true ? 'gems=with 💎' : filters.gems === false ? 'gems=without 🎯' : 'gems=semua';
-  return [
-    rankPart,
-    gemPart,
-    filters.from != null ? `dari ${formatDate(filters.from)}` : 'awal',
-    filters.to != null ? `sampai ${formatDate(filters.to)}` : 'sekarang',
-  ].join(', ');
+  const datePart = filters.rangeLabel
+    ? filters.rangeLabel
+    : `${filters.from != null ? 'dari ' + formatDate(filters.from) : 'awal'}, ${filters.to != null ? 'sampai ' + formatDate(filters.to) : 'sekarang'}`;
+  return [rankPart, gemPart, datePart].join(', ');
 }
 
 function buttonId(page, filters) {
@@ -246,13 +291,22 @@ async function handlePetTrackCommand(message, args, prefix, deps = {}) {
     return send(message, { content: `🗑️ Catchlist rank ${rankEmojis(ranks, storage.rankEmojiMap())} dihapus (${removed} entri).` });
   }
 
-  // Filter/rank: `dpt L M`, `dpt gems`, `dpt L M gems`, `dpt rank:...`, dst.
-  const filters = parseFilters(args);
-  const ranks = normalizeRanks(args);
-  const hasFilter = ranks.length || filters.gems !== undefined || filters.rank || filters.from != null || filters.to != null || filters.page > 1;
+  // Filter/rank/tanggal: `dpt L M`, `dpt gems`, `dpt 7d`, `dpt 5 nov`, `dpt 10-18 nov`, `dpt all`.
+  const { ranks, filterArgs, dateTokens } = parseCommandArgs(args);
+  const dateRange = parseDateRange(dateTokens);
+  if (dateRange && dateRange.invalid) {
+    return send(message, { content: `⚠️ Tanggal tidak dikenali: \`${dateRange.invalid}\`. Contoh: \`${prefix}pt 7d\`, \`${prefix}pt 5 nov\`, \`${prefix}pt 10-18 nov\`, \`${prefix}pt all\`.` });
+  }
+  const filters = parseFilters(filterArgs);
+  const hasFilter = ranks.length || filters.gems !== undefined || filters.rank || filters.from != null || filters.to != null || filters.page > 1 || Boolean(dateRange);
   if (hasFilter) {
-    // `dpt L M` MENIMPA daftar track (bila ada rank) lalu menampilkan filter itu.
-    const viewFilters = { ...filters, ranks: ranks.length ? ranks : filters.ranks };
+    const viewFilters = {
+      ...filters,
+      ranks: ranks.length ? ranks : filters.ranks,
+      from: filters.from != null ? filters.from : (dateRange ? dateRange.from : null),
+      to: filters.to != null ? filters.to : (dateRange ? dateRange.to : null),
+      rangeLabel: dateRange ? dateRange.label : undefined,
+    };
     if (ranks.length) storage.setConfig(userId, { enabled: true, ranks });
     const { embed, components } = renderView(message, prefix, viewFilters);
     return send(message, { embeds: [embed], components });
