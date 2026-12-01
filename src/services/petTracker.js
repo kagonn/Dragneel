@@ -11,6 +11,7 @@ const PENDING_TTL = 120 * 1000;
 // Prefiks nama emoji custom → rank. Urut dari yang terpanjang.
 const RANK_PREFIXES = [
   ['cpatreon', 'cpatreon'], ['cp', 'cpatreon'],
+  ['patreon', 'patreon'], ['p', 'patreon'],
   ['special', 'special'], ['s', 'special'],
   ['hidden', 'hidden'], ['h', 'hidden'],
   ['distorted', 'distorted'], ['d', 'distorted'],

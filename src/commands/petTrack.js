@@ -21,7 +21,8 @@ const RANK_ALIASES = {
   s: 'special', special: 'special', spesial: 'special',
   h: 'hidden', hidden: 'hidden',
   d: 'distorted', distorted: 'distorted',
-  p: 'cpatreon', cpatreon: 'cpatreon', patreon: 'cpatreon',
+  cp: 'cpatreon', cpatreon: 'cpatreon',
+  p: 'patreon', patreon: 'patreon',
   n: 'normal', normal: 'normal',
 };
 
@@ -29,7 +30,7 @@ const RANK_ALIASES = {
 const RANK_EMOJI = {
   normal: '🐾', common: '⚪', uncommon: '🟢', rare: '🔵', epic: '🟣',
   mythic: '🟠', legendary: '🟡', fabled: '🔴', special: '⭐', hidden: '👻',
-  distorted: '🌀', cpatreon: '💎',
+  distorted: '🌀', cpatreon: '💎', patreon: '💖',
 };
 
 function normalizeRanks(inputs) {
@@ -58,7 +59,7 @@ function helpText(prefix) {
     `\`${prefix} pettrack list rank:fabled from:2026-11-01 to:2026-12-01 page:2\` — filter`,
     `\`${prefix} pettrack reset confirm\` — hapus semua catchlist kamu`,
     '',
-    'Huruf rank: C common, U uncommon, R rare, E epic, M mythic, L legendary, F fabled, S special, H hidden, D distorted, P cpatreon, N normal.',
+    'Huruf rank: C common, U uncommon, R rare, E epic, M mythic, L legendary, F fabled, S special, H hidden, D distorted, CP cpatreon, P patreon, N normal.',
   ].join('\n');
 }
 
