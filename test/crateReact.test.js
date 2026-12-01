@@ -52,5 +52,7 @@ describe('crateReact rank detection', () => {
     assert.equal(crate.highestRank(msg(CRATE, '123')), null);
     const hunt = '**🌱 | Spicyboy.**, hunt diperkuat oleh <a:fgem3:1>`[880/1000]`\n**<:blank:9> |** Kamu menemukan: :bee: :bug:';
     assert.equal(crate.highestRank(msg(hunt)), null, 'pesan hunt bukan crate');
+    const boss = '<:blank:1> **| Spicyboy.** membuka 2 Boss Crate <:bcrate:2> **|** dan menemukan: <:rgaxe:1541871469745938536>';
+    assert.equal(crate.highestRank(msg(boss)), null, 'Boss Crate bukan Weapon Crate');
   });
 });

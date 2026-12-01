@@ -155,6 +155,8 @@ function parseFoundList(listText) {
 
 function parseFinds(message) {
   const text = messageText(message);
+  // Pesan crate juga memakai "dan menemukan:"; itu isi senjata, bukan pet hunt.
+  if (/crate/i.test(text)) return null;
   const match = /(?:kamu\s+)?menemukan\s*:\s*([^\n]+)/i.exec(text);
   if (!match) return null;
   const finds = parseFoundList(match[1]);
