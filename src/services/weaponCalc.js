@@ -20,6 +20,9 @@ const animalDex = require('./animalDex');
 const LUCY_BOT_ID = process.env.LUCY_BOT_ID || '1438615298012872817';
 const DETAIL_PREFIX = 'weapon_detail:';
 const ACCENT = 0x3498db; // garis container biru
+const EXPIRED_ACCENT = 0x4f545c; // abu-abu gelap saat kedaluwarsa
+const EXPIRE_MS = Math.max(1, Number(process.env.WEAPON_CALC_EXPIRE_MINUTES || 15)) * 60 * 1000;
+const expiryTimers = new Map(); // cardId -> timer
 
 // Ambang rank sama dengan battleEmoji: common → fabled.
 const RANK_THRESHOLDS = [0.2, 0.2, 0.2, 0.2, 0.14, 0.05, 0.01];
@@ -398,6 +401,44 @@ function buildSummaryContainer(calc, cardId) {
   return container;
 }
 
+// Versi kedaluwarsa: container abu-abu, tombol di-disable, ada tanda kedaluwarsa.
+function buildExpiredContainer(text, cardId) {
+  const container = new ContainerBuilder().setAccentColor(EXPIRED_ACCENT);
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`${text}\n-# ⏳ Tombol kedaluwarsa`));
+  container.addActionRowComponents(
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`${DETAIL_PREFIX}${cardId}`)
+        .setLabel('Detail')
+        .setEmoji('📊')
+        .setStyle(ButtonStyle.Secondary)
+        .setDisabled(true),
+    ),
+  );
+  return container;
+}
+
+function clearExpiry(cardId) {
+  const timer = expiryTimers.get(cardId);
+  if (timer) {
+    clearTimeout(timer);
+    expiryTimers.delete(cardId);
+  }
+}
+
+function scheduleExpiry(cardId, sent, text) {
+  clearExpiry(cardId);
+  const timer = setTimeout(() => {
+    expiryTimers.delete(cardId);
+    sent.edit({
+      components: [buildExpiredContainer(text, cardId)],
+      flags: MessageFlags.IsComponentsV2,
+    }).catch(() => {});
+  }, EXPIRE_MS);
+  if (typeof timer.unref === 'function') timer.unref();
+  expiryTimers.set(cardId, timer);
+}
+
 function buildDetailContainer(calc) {
   const container = new ContainerBuilder().setAccentColor(ACCENT);
   const sections = detailSections(calc);
@@ -437,11 +478,13 @@ async function autoRespond(message) {
   try {
     // Mirror emoji dari kartu (mis. buff) agar label bisa tampil sebagai emoji.
     if (card.tokens.length) await animalDex.mirrorEmojiTokens(card.tokens).catch(() => {});
-    await message.channel.send({
-      components: [buildSummaryContainer(calculate(card), cardId)],
+    const calc = calculate(card);
+    const sent = await message.channel.send({
+      components: [buildSummaryContainer(calc, cardId)],
       flags: MessageFlags.IsComponentsV2,
       allowedMentions: { parse: [] },
     });
+    scheduleExpiry(cardId, sent, summaryText(calc));
     return true;
   } catch (error) {
     responded.delete(cardId);
@@ -457,6 +500,7 @@ function isDetailButton(customId) {
 async function handleButton(interaction) {
   if (!isDetailButton(interaction?.customId)) return false;
   const cardId = interaction.customId.slice(DETAIL_PREFIX.length);
+  clearExpiry(cardId);
   let card = null;
   try {
     const source = await interaction.channel.messages.fetch(cardId);
@@ -475,5 +519,5 @@ async function handleButton(interaction) {
 module.exports = {
   LUCY_BOT_ID, DETAIL_PREFIX, parseWeaponCard, calculate, buildBlueprint, invertQuality,
   rankChances, summaryText, detailSections, buildSummaryContainer, buildDetailContainer,
-  autoRespond, isDetailButton, handleButton,
+  buildExpiredContainer, autoRespond, isDetailButton, handleButton,
 };

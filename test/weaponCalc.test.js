@@ -125,6 +125,17 @@ describe('tampilan ringkasan dan detail', () => {
     assert.equal(button.custom_id, 'weapon_detail:123');
   });
 
+  it('pesan kedaluwarsa: abu-abu, tombol disabled, ada tanda kedaluwarsa', () => {
+    const expired = calc.buildExpiredContainer('**99%**｜`pdagger gslay 97`', '123').toJSON();
+    assert.equal(expired.type, 17);
+    assert.equal(expired.accent_color, 0x4f545c);
+    const text = expired.components.find(c => c.type === 10);
+    assert.match(text.content, /kedaluwarsa/);
+    const button = expired.components.find(c => c.type === 1).components[0];
+    assert.equal(button.disabled, true);
+    assert.equal(button.custom_id, 'weapon_detail:123');
+  });
+
   it('detail menyertakan gambar senjata dan tanpa tombol', () => {
     const result = calc.calculate(calc.parseWeaponCard(weaponMessage()));
     const detail = calc.buildDetailContainer(result).toJSON();
