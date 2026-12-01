@@ -25,7 +25,7 @@ function helpText(prefix) {
     `\`${prefix} pettrack reset confirm\` — hapus semua catchlist kamu`,
     `\`${prefix} pettrack reset all confirm\` — (admin) hapus semua catchlist semua user`,
     '',
-    'Huruf rank: C common, U uncommon, R rare, E epic, M mythic, L legendary, F fabled, S special, H hidden, D distorted, CP cpatreon, P patreon, N normal.',
+    'Huruf rank: C common, U uncommon, R rare, E epic, M mythic, L legendary, F fabled, S special, H hidden, D distorted, CP cpatreon, P patreon, G gem, N normal.',
   ].join('\n');
 }
 

@@ -6,7 +6,7 @@ const { EmbedBuilder } = require('discord.js');
 const { getGuildSettings } = require('../utils/storage');
 const trigger = require('../utils/lucyTrigger');
 const storage = require('../utils/petTrackerStorage');
-const { normalizeRanks, rankEmoji } = require('../utils/petRanks');
+const { normalizeRanks, rankEmoji, speciesInfo } = require('../utils/petRanks');
 const animalDex = require('./animalDex');
 const dexStore = require('../utils/animalDexStorage');
 
@@ -105,7 +105,14 @@ function parseFoundList(listText) {
       finds.push({ slot: finds.length, petKey: match[2], petName: stripPrefix(match[1]), emoji: match[0], rank: rankFromName(match[1]) });
     } else if (match[3]) {
       const shortcode = match[3].toLowerCase();
-      finds.push({ slot: finds.length, petKey: shortcode, petName: prettyName(shortcode), emoji: ':' + shortcode + ':', rank: 'normal' });
+      const species = speciesInfo(shortcode);
+      finds.push({
+        slot: finds.length,
+        petKey: shortcode,
+        petName: species ? species.name : prettyName(shortcode),
+        emoji: ':' + shortcode + ':',
+        rank: species ? species.rank : 'normal',
+      });
     }
   }
   return finds;
@@ -229,6 +236,7 @@ async function handleMessage(message) {
     finds: tracked,
   });
   if (caught) await notifyCatch(message, entry, caught).catch(() => {});
+  else await notifyHunt(message, entry, tracked).catch(() => {});
   return true;
 }
 
@@ -265,8 +273,36 @@ async function notifyCatch(message, entry, find) {
   });
 }
 
+// Notifikasi untuk hasil hunt list: ringkas pet yang di-track (beserta jumlah).
+async function notifyHunt(message, entry, tracked) {
+  const settings = getGuildSettings(message.guildId);
+  const prefix = settings.prefix || 'd';
+  const specialTokens = storage.rankEmojiMap();
+  const groups = new Map();
+  for (const find of tracked) {
+    const key = find.rank + '|' + find.petName;
+    const item = groups.get(key) || { ...find, count: 0 };
+    item.count += 1;
+    groups.set(key, item);
+  }
+  const lines = [...groups.values()].map(item => {
+    const rankToken = item.rankEmoji || rankEmoji(item.rank, specialTokens);
+    return `${rankToken} ${item.emoji} **${item.petName}**${item.count > 1 ? ' ×' + item.count : ''}`;
+  });
+  const embed = new EmbedBuilder()
+    .setAuthor({ name: `${entry.name || 'User'}, kamu menemukan ${tracked.length} pet yang di-track!` })
+    .setDescription(lines.join('\n'))
+    .setColor(0x51b6e8)
+    .setFooter({ text: `Use \`${prefix} pettrack list\` to see your catchlist.` });
+  await message.reply({
+    content: `<@${entry.userId}>`,
+    embeds: [embed],
+    allowedMentions: { users: [entry.userId] },
+  });
+}
+
 module.exports = {
   LUCY_BOT_ID, PENDING_TTL, pendingHunts,
   parseFinds, parseFoundList, parseCatch, rankFromName, stripPrefix, prettyName, usernameFrom,
-  resolveMember, attributeEntry, lookupAnimal, notifyCatch, handleMessage,
+  resolveMember, attributeEntry, lookupAnimal, notifyCatch, notifyHunt, handleMessage,
 };
