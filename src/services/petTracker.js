@@ -1,9 +1,14 @@
-// Pet Tracker (catchlist) global per user. Membaca pesan hasil hunt Lucy
-// ("Kamu menemukan: …"), menyimpan pet + waktu, dan diatribusikan ke user yang
-// memicu hunt (perintah `lucy hunt`/`lh`/dst) di channel yang sama.
+// Pet Tracker (catchlist) global per user. Alur seperti OwO/Neon:
+// pesan catch ("… caught a **special** <rank emoji> <pet emoji>") dideteksi,
+// disimpan (pet + rank + waktu + link), lalu dibalas notifikasi embed.
+// Diatribusikan ke user yang memicu hunt (`lucy hunt`/`lh`/dst) di channel itu.
+const { EmbedBuilder } = require('discord.js');
 const { getGuildSettings } = require('../utils/storage');
 const trigger = require('../utils/lucyTrigger');
 const storage = require('../utils/petTrackerStorage');
+const { RANK_EMOJI, normalizeRanks } = require('../utils/petRanks');
+const animalDex = require('./animalDex');
+const dexStore = require('../utils/animalDexStorage');
 
 const LUCY_BOT_ID = process.env.LUCY_BOT_ID || '1438615298012872817';
 const PENDING_TTL = 120 * 1000;
@@ -114,6 +119,21 @@ function parseFinds(message) {
   return finds.length ? finds : null;
 }
 
+// Pesan catch tunggal: "… and caught a **special** <rank emoji> <pet emoji>!"
+function parseCatch(message) {
+  const text = messageText(message);
+  // Kata bold harus rank valid, lalu diikuti 1–2 emoji (rank emoji + pet emoji).
+  const match = /\*\*([a-z]+)\*\*\s*((?:<a?:\w+:\d+>\s*){1,2})/i.exec(text);
+  if (!match) return null;
+  const rank = normalizeRanks([match[1]])[0];
+  if (!rank) return null;
+  const emojis = [...match[2].matchAll(/<a?:(\w+):(\d+)>/g)];
+  if (!emojis.length) return null;
+  // Bila ada rank emoji + pet emoji, pet adalah emoji terakhir.
+  const pet = emojis[emojis.length - 1];
+  return { slot: 0, petKey: pet[2], petName: pet[1], emoji: pet[0], rank };
+}
+
 function usernameFrom(text) {
   const match = /\*\*\s*[^*|]*\|\s*([^*]+?)\s*\*\*/.exec(String(text || ''));
   return match ? match[1].trim() : '';
@@ -139,18 +159,21 @@ function prunePending(now = Date.now()) {
   }
 }
 
-async function attributeUser(message) {
+async function attributeEntry(message) {
   const key = pendingKey(message.guildId, message.channelId);
   const entry = pendingHunts.get(key);
-  if (entry && Date.now() - entry.at <= PENDING_TTL) return entry.userId;
+  if (entry && Date.now() - entry.at <= PENDING_TTL) return entry;
   if (message.reference?.messageId) {
     try {
       const ref = await message.channel.messages.fetch(message.reference.messageId);
-      if (ref?.author && !ref.author.bot) return ref.author.id;
+      if (ref?.author && !ref.author.bot) {
+        return { userId: ref.author.id, name: ref.member?.displayName || ref.author.username || '', messageId: ref.id };
+      }
     } catch { /* reference tidak bisa diambil */ }
   }
   const member = resolveMember(message.guild, usernameFrom(messageText(message)));
-  return member?.id || null;
+  if (!member) return null;
+  return { userId: member.id, name: member.displayName || member.user?.username || '', messageId: null };
 }
 
 async function handleMessage(message) {
@@ -159,37 +182,77 @@ async function handleMessage(message) {
   if (!message.author?.bot) {
     const settings = getGuildSettings(message.guildId);
     if (trigger.matchAction(message.content || '', settings.lucyReminder?.lucyPrefixes) === 'hunt') {
-      pendingHunts.set(pendingKey(message.guildId, message.channelId), { userId: message.author.id, at: Date.now() });
+      pendingHunts.set(pendingKey(message.guildId, message.channelId), {
+        userId: message.author.id,
+        name: message.member?.displayName || message.author.username || '',
+        messageId: message.id,
+        at: Date.now(),
+      });
     }
     return false;
   }
   if (message.author?.id !== LUCY_BOT_ID) return false;
-  const finds = parseFinds(message);
-  if (!finds) return false;
-  const userId = await attributeUser(message);
+  const caught = parseCatch(message);
+  const finds = caught ? [caught] : parseFinds(message);
+  if (!finds || !finds.length) return false;
+  const entry = await attributeEntry(message);
   pendingHunts.delete(pendingKey(message.guildId, message.channelId));
-  if (!userId) {
-    console.warn('[PetTracker] hasil hunt tanpa user; pesan ' + (message.id || '?'));
+  if (!entry) {
+    console.warn('[PetTracker] catch tanpa user; pesan ' + (message.id || '?'));
     return false;
   }
   // Default NONAKTIF: hanya merekam setelah user mengatur rank yang di-track.
-  const config = storage.getConfig(userId);
+  const config = storage.getConfig(entry.userId);
   if (!config.enabled || !config.ranks.length) return false;
   const tracked = finds.filter(find => config.ranks.includes(find.rank));
   if (!tracked.length) return false;
   storage.recordFinds({
-    userId,
+    userId: entry.userId,
     guildId: message.guildId,
     channelId: message.channelId,
     messageId: message.id,
     foundAt: Number(message.createdTimestamp) || Date.now(),
     finds: tracked,
   });
+  if (caught) await notifyCatch(message, entry, caught).catch(() => {});
   return true;
+}
+
+function lookupAnimal(name) {
+  try {
+    const key = animalDex.normalizeName(name);
+    return key ? dexStore.getAnimal(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function notifyCatch(message, entry, find) {
+  const settings = getGuildSettings(message.guildId);
+  const prefix = settings.prefix || 'd';
+  const rankEmoji = RANK_EMOJI[find.rank] || '';
+  const embed = new EmbedBuilder()
+    .setAuthor({ name: `${entry.name || 'User'}, you found a ${find.rank}!` })
+    .setTitle(`${rankEmoji} ${find.emoji} **${find.petName}**`.trim())
+    .setColor(0x51b6e8)
+    .setFooter({ text: `Use \`${prefix} pettrack list\` to see your catchlist.` });
+  const animal = lookupAnimal(find.petName);
+  if (animal) {
+    const top = ['hp', 'attack', 'protection']
+      .map(key => `${animalDex.STAT_ICONS[key]} \`${animal[key] ?? '?'}\``).join(' ');
+    const bottom = ['wisdom', 'magic', 'mr']
+      .map(key => `${animalDex.STAT_ICONS[key]} \`${animal[key] ?? '?'}\``).join(' ');
+    embed.addFields({ name: 'Stats', value: `${top}\n${bottom}`, inline: true });
+  }
+  await message.reply({
+    content: `<@${entry.userId}>`,
+    embeds: [embed],
+    allowedMentions: { users: [entry.userId] },
+  });
 }
 
 module.exports = {
   LUCY_BOT_ID, PENDING_TTL, pendingHunts,
-  parseFinds, parseFoundList, rankFromName, stripPrefix, prettyName, usernameFrom,
-  resolveMember, attributeUser, handleMessage,
+  parseFinds, parseFoundList, parseCatch, rankFromName, stripPrefix, prettyName, usernameFrom,
+  resolveMember, attributeEntry, lookupAnimal, notifyCatch, handleMessage,
 };
