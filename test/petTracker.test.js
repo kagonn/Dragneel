@@ -76,6 +76,11 @@ describe('petTracker parse', () => {
     assert.deepEqual(finds.map(f => f.rank), ['common', 'distorted', 'common']);
   });
 
+  it('mengabaikan pesan crate (bukan hunt)', () => {
+    const crate = '**x**, membuka 20 Weapon Crate\ndan menemukan: <:rgaxe:1541871469745938536>';
+    assert.equal(tracker.parseFinds(msg({ content: crate })), null);
+  });
+
   it('rank dari dex menang atas prefiks (dowan_ha = cpatreon)', () => {
     assert.equal(tracker.rankFromName('dowan_ha'), 'cpatreon');
     const finds = tracker.parseFoundList('<:dowan_ha:1545621433814753401>');
