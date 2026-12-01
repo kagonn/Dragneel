@@ -116,7 +116,7 @@ describe('blueprint tim', () => {
 describe('quality per-stat di mesin battle', () => {
   it('passive Sacrifice memakai quality heal dan replenish terpisah', () => {
     const passive = createPassive(19, [10, 10], createRng(1));
-    assert.deepEqual(passive.stats, [52.5, 52.5]);
+    assert.deepEqual(passive.stats, [27.5, 17]);
   });
 
   it('Aegis memakai quality buff dan biaya WP terpisah', () => {
@@ -126,7 +126,7 @@ describe('quality per-stat di mesin battle', () => {
       passives: [{ id: 19, quality: [10, 10] }],
     }, createRng(1));
     assert.equal(weapon.manaCost, 200, 'quality 50 dari range 250-150');
-    assert.deepEqual(weapon.passives[0].stats, [52.5, 52.5]);
+    assert.deepEqual(weapon.passives[0].stats, [27.5, 17]);
     assert.equal(weapon.qualityAverage, 42.5, '(100+50+10+10)/4');
   });
 

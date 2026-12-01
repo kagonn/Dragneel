@@ -3044,7 +3044,7 @@ describe('Leech (Leeching Scythe)', () => {
 });
 
 describe('Sacrifice', () => {
-  it('memakai 50-75% Max HP dan WP sesuai qualityList OwO', () => {
+  it('memakai 25-50% Max HP dan 15-35% Max WP sesuai data Lucy', () => {
     const rng = rngModule.createRng(5);
     const dead = engine.buildUnit({ label: 'mati', level: 50, coeffs: COEFFS_STRONG }, rng);
     const ally = engine.buildUnit({ label: 'ally', level: 50, coeffs: COEFFS_STRONG }, rng);
@@ -3061,8 +3061,8 @@ describe('Sacrifice', () => {
     const maxWp = engine.maxWp(dead);
     const healed = ally.stats.hp[0] - 1;
     const refilled = ally.stats.wp[0];
-    assert.ok(healed >= maxHp * 0.5 - 50 && healed <= maxHp * 0.75 + 50, `heal ${healed} di luar 50-75% dari ${maxHp}`);
-    assert.ok(refilled >= maxWp * 0.5 - 50 && refilled <= maxWp * 0.75 + 50, `WP ${refilled} di luar 50-75% dari ${maxWp}`);
+    assert.ok(healed >= maxHp * 0.25 - 50 && healed <= maxHp * 0.50 + 50, `heal ${healed} di luar 25-50% dari ${maxHp}`);
+    assert.ok(refilled >= maxWp * 0.15 - 50 && refilled <= maxWp * 0.35 + 50, `WP ${refilled} di luar 15-35% dari ${maxWp}`);
   });
 });
 

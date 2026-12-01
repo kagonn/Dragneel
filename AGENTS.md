@@ -512,8 +512,9 @@ Port dari `battle/` OwO. Beberapa perilaku **tidak** boleh "dirapikan" karena me
 - **Tim kustom bersifat global per user** (`src/utils/battleTeamStorage.js`), bukan per server.
   Kolom `guild_id` dipertahankan hanya demi skema lama (selalu string kosong) dan
   `migrateToGlobal()` menggabungkan baris lama per user+nama saat database pertama dibuka.
-- **Angka mengikuti `qualityList` di kode OwO, bukan deskripsi `?%`.** Deskripsi sengaja
-  menyembunyikan nilainya; Sacrifice misalnya `[[50,75],[50,75]]` — jangan "menebak" dari teks.
+- **Angka mengikuti `qualityList` di data, bukan menebak dari teks.** Deskripsi kartu bisa
+  menyembunyikan nilainya; Sacrifice misalnya `[[25,50],[15,35]]` (nilai live Lucy, lihat butir
+  di bawah) — jangan "menebak" dari teks.
 - **Deskripsi live bot menang atas repo OwO publik.** Repo `9aec92b` sudah tertinggal (Sacred
   Ward belum ada di sana). Bila pengguna memberi teks deskripsi terbaru, pakai itu sebagai
   sumber dan perbarui data + mekanik, bukan mencari pembenaran di repo lama.
