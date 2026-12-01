@@ -200,6 +200,13 @@ describe('dex prefix command', () => {
 
     const wild = await buildDexResponse('* 10 * *');
     assert.match(wild.embeds[0].data.title, /Daftar 2 hewan yang cocok/);
+
+    dexStore.upsertAnimal({ ...base, nameKey: 'statrange', name: 'StatRange', stats: { hp: 0, attack: 0, protection: 8, wisdom: 0, magic: 0, mr: 0 } });
+    dexStore.upsertAnimal({ ...base, nameKey: 'statout', name: 'StatOut', stats: { hp: 0, attack: 0, protection: 20, wisdom: 0, magic: 0, mr: 0 } });
+    const range = await buildDexResponse('* * 6-15');
+    assert.match(range.embeds[0].data.description, /StatRange/);
+    assert.ok(!range.embeds[0].data.description.includes('StatOut'));
+    assert.match(range.embeds[0].data.fields[0].value, /`6-15`/);
   });
 
   it('replies with a detail card for a single match and a list otherwise', async () => {
