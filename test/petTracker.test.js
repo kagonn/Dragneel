@@ -1,0 +1,69 @@
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const tracker = require('../src/services/petTracker');
+const { parseFilters, startOfDayWib } = require('../src/commands/petTrack');
+
+const LUCY = '1438615298012872817';
+
+const SAMPLE = [
+  '**🌱 | nnneozen**, hunt diperkuat oleh <a:fgem3:1521964796365504562>`[160/1000]` <a:fgem1:1521964763976958023>`[16/100]` <a:fgem2:1521964779055349770>`[160/1000]` !',
+  '**<:blank:1522595651571941560> |** Kamu menemukan: :bee: :bee: :bee: :bug: :bug: :bug: :baby_chick: :baby_chick: :baby_chick: :baby_chick: :chipmunk: :chipmunk: :mouse2: :mouse2: :rabbit2: :rooster: :rooster: :rooster: :pig2: :sheep:',
+  '<:blank:1522595651571941560> **|** <:void2:1555618530576048239> <a:ulquiorracifer:1554853965907361822> <:ellie:1548685666517516298> mendapatkan **1826xp**!',
+].join('\n');
+
+function msg(overrides = {}) {
+  return {
+    id: 'm1',
+    author: { id: LUCY, bot: true },
+    guildId: 'g1',
+    channelId: 'c1',
+    createdTimestamp: 1796130995923,
+    content: SAMPLE,
+    guild: { members: { cache: new Map() } },
+    ...overrides,
+  };
+}
+
+describe('petTracker parse', () => {
+  it('mengambil 20 pet dari baris "Kamu menemukan:" saja', () => {
+    const finds = tracker.parseFinds(msg());
+    assert.equal(finds.length, 20);
+    assert.equal(finds[0].petName, 'Bee');
+    assert.equal(finds[0].rank, 'normal');
+    assert.ok(finds.some(f => f.petName === 'Baby Chick'));
+    assert.ok(!finds.some(f => f.petName === 'Ellie'), 'pet tim tidak ikut');
+  });
+
+  it('rank emoji custom dari prefiks nama', () => {
+    assert.equal(tracker.rankFromName('dgorilla'), 'distorted');
+    assert.equal(tracker.stripPrefix('dgorilla'), 'Gorilla');
+    assert.equal(tracker.rankFromName('cdog'), 'common');
+    assert.equal(tracker.stripPrefix('cdog'), 'Dog');
+    assert.equal(tracker.rankFromName('hbee'), 'hidden');
+    assert.equal(tracker.rankFromName('dog'), 'unknown', 'nama pendek tidak ditebak');
+  });
+
+  it('parseFoundList campuran shortcode dan emoji custom', () => {
+    const finds = tracker.parseFoundList(':bee: <a:dgorilla:123> :bug:');
+    assert.deepEqual(finds.map(f => f.petName), ['Bee', 'Gorilla', 'Bug']);
+    assert.deepEqual(finds.map(f => f.rank), ['normal', 'distorted', 'normal']);
+  });
+
+  it('mengambil username dari header hunt', () => {
+    assert.equal(tracker.usernameFrom('**🌱 | nnneozen**, hunt diperkuat oleh x'), 'nnneozen');
+  });
+});
+
+describe('petTrack filters', () => {
+  it('parse rank/from/to/page', () => {
+    const filters = parseFilters(['rank:fabled', 'from:2026-11-01', 'to:2026-12-01', 'page:2']);
+    assert.equal(filters.rank, 'fabled');
+    assert.equal(filters.page, 2);
+    assert.equal(filters.from, Date.UTC(2026, 10, 1) - 7 * 3600 * 1000);
+    assert.equal(filters.to, Date.UTC(2026, 11, 1) - 7 * 3600 * 1000 + 24 * 3600 * 1000 - 1);
+  });
+
+  it('startOfDayWib mendukung DD-MM-YYYY', () => {
+    assert.equal(startOfDayWib('01-11-2026'), Date.UTC(2026, 10, 1) - 7 * 3600 * 1000);
+  });
+});

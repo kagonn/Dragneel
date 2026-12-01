@@ -1,0 +1,116 @@
+// Penyimpanan Pet Tracker (catchlist) GLOBAL per user, lintas server.
+// Satu baris = satu pet yang ditemukan pada satu pesan hunt.
+const fs = require('node:fs');
+const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
+
+let db = null;
+let dbPath = null;
+
+function paths() {
+  const dir = path.resolve(process.cwd(), 'data');
+  return { dir, dbFile: path.join(dir, 'pet-tracker.db') };
+}
+
+const SCHEMA = `
+  CREATE TABLE IF NOT EXISTS pet_finds (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL,
+    guild_id TEXT NOT NULL,
+    channel_id TEXT NOT NULL,
+    message_id TEXT NOT NULL,
+    slot INTEGER NOT NULL,
+    pet_key TEXT NOT NULL,
+    pet_name TEXT NOT NULL,
+    emoji TEXT NOT NULL,
+    rank TEXT NOT NULL,
+    found_at INTEGER NOT NULL,
+    UNIQUE(message_id, slot)
+  );
+  CREATE INDEX IF NOT EXISTS idx_pet_finds_user_time ON pet_finds(user_id, found_at);
+  CREATE INDEX IF NOT EXISTS idx_pet_finds_user_rank ON pet_finds(user_id, rank);
+`;
+
+function getDb() {
+  const { dir, dbFile } = paths();
+  if (db && dbPath === dbFile) return db;
+  if (db) { try { db.close(); } catch { /* ganti path */ } db = null; }
+  fs.mkdirSync(dir, { recursive: true });
+  db = new DatabaseSync(dbFile);
+  dbPath = dbFile;
+  db.exec('PRAGMA journal_mode = WAL;');
+  db.exec('PRAGMA busy_timeout = 5000;');
+  db.exec(SCHEMA);
+  return db;
+}
+
+// Simpan hasil hunt. `finds` berurutan; `slot` menjaga urutan dan mencegah
+// duplikat saat pesan yang sama diproses ulang (create lalu update).
+function recordFinds({ userId, guildId, channelId, messageId, foundAt, finds }) {
+  if (!userId || !messageId || !Array.isArray(finds) || !finds.length) return 0;
+  const database = getDb();
+  const stmt = database.prepare(`
+    INSERT OR IGNORE INTO pet_finds
+      (user_id, guild_id, channel_id, message_id, slot, pet_key, pet_name, emoji, rank, found_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  let inserted = 0;
+  database.exec('BEGIN');
+  try {
+    finds.forEach((find, slot) => {
+      const result = stmt.run(
+        userId, guildId || '', channelId || '', messageId, slot,
+        find.petKey || '', find.petName || '', find.emoji || find.petName || '',
+        find.rank || 'normal', Number(foundAt) || Date.now(),
+      );
+      inserted += Number(result.changes) || 0;
+    });
+    database.exec('COMMIT');
+  } catch (error) {
+    try { database.exec('ROLLBACK'); } catch { /* sudah rollback */ }
+    throw error;
+  }
+  return inserted;
+}
+
+function buildWhere(userId, options = {}) {
+  let where = 'WHERE user_id = ?';
+  const params = [userId];
+  if (options.rank) { where += ' AND rank = ?'; params.push(String(options.rank)); }
+  if (Number.isFinite(options.from)) { where += ' AND found_at >= ?'; params.push(options.from); }
+  if (Number.isFinite(options.to)) { where += ' AND found_at <= ?'; params.push(options.to); }
+  return { where, params };
+}
+
+function listFinds(userId, options = {}) {
+  const database = getDb();
+  const { where, params } = buildWhere(userId, options);
+  const limit = Math.max(1, Math.min(50, Number(options.limit) || 10));
+  const offset = Math.max(0, Number(options.offset) || 0);
+  const total = Number(database.prepare(`SELECT COUNT(*) AS c FROM pet_finds ${where}`).get(...params).c) || 0;
+  const rows = database.prepare(
+    `SELECT * FROM pet_finds ${where} ORDER BY found_at DESC, id DESC LIMIT ? OFFSET ?`,
+  ).all(...params, limit, offset);
+  return { total, rows };
+}
+
+function countFinds(userId, options = {}) {
+  const database = getDb();
+  const { where, params } = buildWhere(userId, options);
+  return Number(database.prepare(`SELECT COUNT(*) AS c FROM pet_finds ${where}`).get(...params).c) || 0;
+}
+
+function rankCounts(userId) {
+  const database = getDb();
+  return database.prepare(
+    'SELECT rank, COUNT(*) AS count FROM pet_finds WHERE user_id = ? GROUP BY rank ORDER BY count DESC',
+  ).all(userId);
+}
+
+function clearFinds(userId) {
+  const database = getDb();
+  const result = database.prepare('DELETE FROM pet_finds WHERE user_id = ?').run(userId);
+  return Number(result.changes) || 0;
+}
+
+module.exports = { recordFinds, listFinds, countFinds, rankCounts, clearFinds, getDb };

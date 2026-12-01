@@ -33,6 +33,8 @@ const questHelper = require('./services/questHelper');
 const messageDebug = require('./services/messageDebug');
 const autoDelete = require('./services/autoDelete');
 const crateReact = require('./services/crateReact');
+const petTracker = require('./services/petTracker');
+const petTrack = require('./commands/petTrack');
 
 logBuffer.install();
 if (!process.env.DISCORD_TOKEN || !process.env.LUCY_BOT_ID) {
@@ -114,6 +116,7 @@ client.on(Events.MessageCreate, async message => {
   messageDebug.handleCreate(message).catch(e => console.error('[MessageDebug] create:', e));
   autoDelete.handleMessage(message).catch(e => console.error('[AutoDelete]', e));
   crateReact.autoReact(message).catch(e => console.error('[CrateReact]', e));
+  petTracker.handleMessage(message).catch(e => console.error('[PetTracker]', e));
   lucyCounter.handleMessage(message, {
     onCounted: (m, name) => {
       // Pengiriman pengingat ada di engine lucyReminder (menghormati pingMode dan
@@ -182,6 +185,7 @@ client.on(Events.MessageUpdate, async (oldMessage, message) => {
     minesHint.autoReact(message).catch(e => console.error('[MinesHint] update react:', e));
     weaponCalc.autoRespond(message).catch(e => console.error('[WeaponCalc] update respond:', e));
     crateReact.autoReact(message).catch(e => console.error('[CrateReact] update:', e));
+    petTracker.handleMessage(message).catch(e => console.error('[PetTracker] update:', e));
     questHelper.handleUpdate(message).catch(e => console.error('[QuestHelper] update:', e));
   } catch (e) { console.error('[MessageUpdate]', e.message); }
 });
@@ -211,6 +215,7 @@ client.on(Events.InteractionCreate, async i => {
     if (i.isButton() && battlePanel.isRepeatButton(i.customId)) { await battleSim.handleRepeatButton(i, { prefix: prefixForGuild(i.guildId) }); return; }
     if (i.isButton() && steal.isStealPanelButton(i.customId)) { await steal.handleStealPanelButton(i, { isDeveloper }); return; }
     if (i.isButton() && weaponCalc.isDetailButton(i.customId)) { await weaponCalc.handleButton(i); return; }
+    if (i.isButton() && petTrack.isButton(i.customId)) { await petTrack.handleButton(i); return; }
     if ((i.isButton() || i.isStringSelectMenu()) && teamPanel.isTeamPanelNav(i.customId)) {
       await battleTeam.handleTeamPanelNav(i, { prefix: prefixForGuild(i.guildId) });
       return;

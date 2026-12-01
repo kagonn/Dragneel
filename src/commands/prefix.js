@@ -10,6 +10,7 @@ const { buildDonationPayload } = require('./donation');
 const { handleStealCommand } = require('./steal');
 const { handleDebugCommand } = require('./messageDebug');
 const { handleAutoDeleteCommand } = require('./autoDelete');
+const { handlePetTrackCommand } = require('./petTrack');
 const reminderStore = require('../utils/reminderStorage');
 const reminderCategories = require('../utils/reminderCategories');
 const reminderValidate = require('../utils/reminderValidate');
@@ -35,7 +36,8 @@ const ALIASES = {
   donation: ['donasi', 'donate', 'dukung'],
   steal: ['steal', 'steel', 'curi', 'ambil'],
   debugmsg: ['debugmsg', 'dbgmsg', 'debug-pesan', 'dbg'],
-  autodelete: ['autodelete', 'autohapus', 'adelete', 'adel']
+  autodelete: ['autodelete', 'autohapus', 'adelete', 'adel'],
+  pettrack: ['pettrack', 'pettracker', 'dpt', 'petlist', 'catchlist']
 };
 
 function expandAliases() {
@@ -53,7 +55,7 @@ const ALIAS_MAP = expandAliases();
 // mis. "duh"/"dah" saat prefix = "d" — tidak memicu balasan bot.
 const KNOWN_SUBS = new Set(Object.keys(ALIAS_MAP));
 // Perintah tingkat bot, tidak di bawah kategori `boss`: bantuan & ubah prefix.
-const TOP_SUBS = new Set(['help', 'prefix', 'count', 'settings', 'team', 'sim', 'donation', 'steal', 'debugmsg', 'autodelete']);
+const TOP_SUBS = new Set(['help', 'prefix', 'count', 'settings', 'team', 'sim', 'donation', 'steal', 'debugmsg', 'autodelete', 'pettrack']);
 
 function parsePrefixInput(content, prefix) {
   const matched = matchPrefix(content, prefix);
@@ -205,6 +207,10 @@ async function handlePrefixCommand(message, tracker, deps = {}) {
       return _sendText(message, '⛔ Hanya admin server atau developer yang bisa mengatur Auto Delete.');
     }
     return handleAutoDeleteCommand(message, args, prefix, { send: _sendText });
+  }
+
+  if (sub === 'pettrack') {
+    return handlePetTrackCommand(message, args, prefix, { send: _send });
   }
 
   if (sub === 'team') {
