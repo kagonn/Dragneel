@@ -55,6 +55,7 @@ function helpPayload(prefix) {
       `- \`${prefix}pt status\` — lihat konfigurasi`,
       `- \`${prefix}pt hapus all confirm\` — hapus semua catchlist kamu`,
       `- \`${prefix}pt hapus L M\` — hapus catchlist rank Legendary/Mythic`,
+      `- \`${prefix}pt hapus gems\` — hapus entri gem yang keliru tersimpan`,
     ].join('\n')),
   );
   container.addTextDisplayComponents(
@@ -278,6 +279,10 @@ async function handlePetTrackCommand(message, args, prefix, deps = {}) {
 
   if (['hapus', 'delete', 'del'].includes(sub)) {
     const rest = args.slice(1);
+    if (['gems', 'gem'].includes((rest[0] || '').toLowerCase())) {
+      const removed = storage.deleteGemFinds(userId);
+      return send(message, { content: `🗑️ Entri gem yang keliru tersimpan dihapus (${removed} entri).` });
+    }
     if ((rest[0] || '').toLowerCase() === 'all') {
       if ((rest[1] || '').toLowerCase() !== 'confirm') {
         return send(message, { content: `⚠️ Ini akan menghapus **semua** catchlist kamu. Jalankan \`${prefix}pt hapus all confirm\` untuk lanjut.` });

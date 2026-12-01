@@ -149,6 +149,15 @@ function deleteFinds(userId, ranks) {
   return Number(result.changes) || 0;
 }
 
+// Hapus entri gem yang keliru tersimpan sebagai pet (nama Gem/Gem1/...).
+function deleteGemFinds(userId) {
+  const database = getDb();
+  const result = database.prepare(
+    "DELETE FROM pet_finds WHERE user_id = ? AND (pet_name GLOB 'Gem[0-9]*' OR pet_name = 'Gem')",
+  ).run(userId);
+  return Number(result.changes) || 0;
+}
+
 // Hapus SEMUA data tracker (semua user): finds + konfigurasi. Admin/developer only.
 function clearAll() {
   const database = getDb();
@@ -193,4 +202,4 @@ function setConfig(userId, config = {}) {
   return { enabled: Boolean(enabled), ranks };
 }
 
-module.exports = { recordFinds, listFinds, countFinds, rankCounts, rankEmojiMap, clearFinds, deleteFinds, clearAll, getConfig, setConfig, getDb };
+module.exports = { recordFinds, listFinds, countFinds, rankCounts, rankEmojiMap, clearFinds, deleteFinds, deleteGemFinds, clearAll, getConfig, setConfig, getDb };
