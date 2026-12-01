@@ -333,10 +333,10 @@ function slotLine(label, slot) {
   return `${label} **${value}** (Range: ${rangeText(slot.range)} — ${rankEmoji(slot.quality)} ${pct(slot.quality)}%)`;
 }
 
-// Ringkasan persis seperti bot neon: tier emoji + max% + senjata + blueprint.
+// Ringkasan: tier emoji + kualitas saat ini + senjata + blueprint.
 function summaryText(calc) {
   if (!calc.def) return `⚠️ Senjata **${calc.card.name}** belum ada di data battle.`;
-  return `${rankEmoji(calc.maxQuality)} **${pct(calc.maxQuality)}%** max｜`
+  return `${rankEmoji(calc.average)} **${pct(calc.average)}%**｜`
     + `${weaponEmoji(calc.def.id, calc.average)} \`${calc.blueprint}\``;
 }
 
