@@ -134,7 +134,7 @@ client.on(Events.MessageCreate, async message => {
   blackjackHint.handleMessage(message).catch(e => console.error('[BlackjackHint]', e));
   minesHint.autoReact(message).catch(e => console.error('[MinesHint] react:', e));
   minesHint.handleMessage(message).catch(e => console.error('[MinesHint]', e));
-  weaponCalc.autoReact(message).catch(e => console.error('[WeaponCalc] react:', e));
+  weaponCalc.autoRespond(message).catch(e => console.error('[WeaponCalc] respond:', e));
   questHelper.handleMessage(message).catch(e => console.error('[QuestHelper]', e));
   handlePrefixMessage(message).catch(e => {
     console.error('[PrefixCommand]', e);
@@ -164,8 +164,6 @@ client.on(Events.MessageReactionAdd, async (reaction, user) => {
     try { await minesHint.handleReaction(reaction, user); }
     catch (e) { console.error('[MinesHint] reaction:', e); }
   }
-  try { await weaponCalc.handleReaction(reaction, user); }
-  catch (e) { console.error('[WeaponCalc] reaction:', e); }
 });
 client.on(Events.MessageUpdate, async (oldMessage, message) => {
   try {
@@ -178,7 +176,7 @@ client.on(Events.MessageUpdate, async (oldMessage, message) => {
     huntbotCalc.autoReact(message).catch(e => console.error('[HuntBotCalc] update react:', e));
     blackjackHint.autoReact(message).catch(e => console.error('[BlackjackHint] update react:', e));
     minesHint.autoReact(message).catch(e => console.error('[MinesHint] update react:', e));
-    weaponCalc.autoReact(message).catch(e => console.error('[WeaponCalc] update react:', e));
+    weaponCalc.autoRespond(message).catch(e => console.error('[WeaponCalc] update respond:', e));
     questHelper.handleUpdate(message).catch(e => console.error('[QuestHelper] update:', e));
   } catch (e) { console.error('[MessageUpdate]', e.message); }
 });
@@ -207,6 +205,7 @@ client.on(Events.InteractionCreate, async i => {
     if (i.isButton() && battlePanel.isGlobalLossPageButton(i.customId)) { await battleSim.handleGlobalLossPageButton(i, { prefix: prefixForGuild(i.guildId), isDeveloper }); return; }
     if (i.isButton() && battlePanel.isRepeatButton(i.customId)) { await battleSim.handleRepeatButton(i, { prefix: prefixForGuild(i.guildId) }); return; }
     if (i.isButton() && steal.isStealPanelButton(i.customId)) { await steal.handleStealPanelButton(i, { isDeveloper }); return; }
+    if (i.isButton() && weaponCalc.isDetailButton(i.customId)) { await weaponCalc.handleButton(i); return; }
     if ((i.isButton() || i.isStringSelectMenu()) && teamPanel.isTeamPanelNav(i.customId)) {
       await battleTeam.handleTeamPanelNav(i, { prefix: prefixForGuild(i.guildId) });
       return;

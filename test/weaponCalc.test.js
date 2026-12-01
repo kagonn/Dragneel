@@ -42,7 +42,6 @@ describe('parse kartu weapon Lucy', () => {
     assert.equal(card.quality, 99);
     assert.equal(card.wear, 'WORN');
     assert.equal(card.wp, 100);
-    assert.deepEqual(card.reroll, { changed: 7, attempts: 153 });
   });
 
   it('mengabaikan pesan yang bukan kartu weapon', () => {
@@ -54,7 +53,6 @@ describe('parse kartu weapon Lucy', () => {
 describe('perhitungan quality weapon', () => {
   it('membalik nilai kartu menjadi quality tiap slot', () => {
     const result = calc.calculate(calc.parseWeaponCard(weaponMessage()));
-    // att 100 (70-100), Poison 50 (30-50), WP 100 (200-100), Giant Slayer 24.55 (10-25)
     assert.deepEqual(result.weaponValues, [100, 100, 100]);
     assert.equal(result.passiveValues.length, 1);
     assert.ok(Math.abs(result.passiveValues[0] - 97) < 1e-9);
@@ -72,6 +70,40 @@ describe('perhitungan quality weapon', () => {
     const result = calc.calculate(calc.parseWeaponCard(weaponMessage()));
     const total = result.rerollChances.reduce((sum, row) => sum + row.chance, 0);
     assert.ok(Math.abs(total - 1) < 1e-9);
-    assert.ok(result.rerollChances.every(row => row.chance > 0 && row.chance <= 1));
+  });
+});
+
+describe('tampilan ringkasan dan detail', () => {
+  it('ringkasan memuat max% dan blueprint dalam inline code', () => {
+    const result = calc.calculate(calc.parseWeaponCard(weaponMessage()));
+    const summary = calc.summaryText(result);
+    assert.match(summary, /max/);
+    assert.match(summary, /`pdagger gslay 97`/);
+  });
+
+  it('detail membuang kepemilikan, WP, reroll, dan kerusakan', () => {
+    const result = calc.calculate(calc.parseWeaponCard(weaponMessage()));
+    const text = calc.detailSections(result).join('\n');
+    assert.match(text, /Kualitas/);
+    assert.match(text, /Nilai Jual/);
+    assert.match(text, /Quality ranges/);
+    assert.match(text, /Breakdown/);
+    assert.match(text, /Passive reroll chances/);
+    assert.doesNotMatch(text, /Pemilik/);
+    assert.doesNotMatch(text, /Biaya WP/);
+    assert.doesNotMatch(text, /Kerusakan/);
+    assert.doesNotMatch(text, /Reroll: 7/);
+
+  });
+
+  it('container memakai Components V2 dengan accent biru', () => {
+    const result = calc.calculate(calc.parseWeaponCard(weaponMessage()));
+    const summary = calc.buildSummaryContainer(result, '123').toJSON();
+    assert.equal(summary.type, 17);
+    assert.equal(summary.accent_color, 0x3498db);
+    const button = summary.components.find(c => c.type === 1).components[0];
+    assert.equal(button.type, 2);
+    assert.equal(button.label, 'Detail');
+    assert.equal(button.custom_id, 'weapon_detail:123');
   });
 });

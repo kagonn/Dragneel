@@ -1,21 +1,28 @@
 // Kalkulator kualitas senjata Lucy. Kartu weapon dikirim Lucy sebagai pesan
-// Components V2 (type 10). Reaksi 📊 dipasang otomatis; saat diklik, bot
-// membalas dengan ringkasan quality, blueprint, dan peluang reroll.
+// Components V2 (type 10). Bot membalas dengan ringkasan (tier, senjata,
+// blueprint) + tombol "📊 Detail"; detail baru muncul saat tombol diklik.
 //
 // Kualitas tiap slot dibaca dari nilai efek yang tertulis di kartu lalu
 // dibalik memakai rentang di `owoBattle.json` / `owoPassives.json`:
 //   quality = (nilai - min) / (max - min) * 100
 // "Kualitas: X%" di kartu adalah rata-rata seluruh slot (senjata + pasif).
-const { EmbedBuilder } = require('discord.js');
+const {
+  ContainerBuilder, TextDisplayBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags,
+} = require('discord.js');
 const owo = require('../data/owoBattle');
 const passiveData = require('../data/owoPassives');
 const battleEmoji = require('./battleEmoji');
 
-const REACTION = '📊';
 const LUCY_BOT_ID = process.env.LUCY_BOT_ID || '1438615298012872817';
+const DETAIL_PREFIX = 'weapon_detail:';
+const ACCENT = 0x3498db; // garis container biru
 
 // Ambang rank sama dengan battleEmoji: common → fabled.
 const RANK_THRESHOLDS = [0.2, 0.2, 0.2, 0.2, 0.14, 0.05, 0.01];
+
+// Cegah balasan ganda saat kartu yang sama dibuat lalu diperbarui Lucy.
+const responded = new Map();
+const RESPOND_TTL = 30 * 60 * 1000;
 
 function messageData(message) {
   if (!message) return {};
@@ -86,7 +93,6 @@ function parseWeaponCard(message) {
   const name = (/\*\*Nama:\*\*\s*(.+?)\s*$/m.exec(text) || [])[1];
   if (!name) return null;
   const descLine = (/\*\*Deskripsi:\*\*\s*(.+)$/m.exec(text) || [])[1] || '';
-  const lines = slotLines(text);
   return {
     messageId: data.id || message?.id || null,
     name: name.trim(),
@@ -96,12 +102,8 @@ function parseWeaponCard(message) {
     quality: number((/\*\*Kualitas:\*\*[^\n]*?([\d.,]+)\s*%/.exec(text) || [])[1]),
     wear: ((/\*\*Kerusakan:\*\*\s*`([^`]+)`/.exec(text) || [])[1] || '').trim(),
     wp: number((/\*\*Biaya WP:\*\*\s*([\d.,]+)/.exec(text) || [])[1]),
-    reroll: (() => {
-      const match = /Perubahan Reroll:\s*(\d+)\s*\|\s*Percobaan Reroll:\s*(\d+)/.exec(text);
-      return match ? { changed: Number(match[1]), attempts: Number(match[2]) } : null;
-    })(),
     descPcts: percentages(descLine),
-    lines,
+    lines: slotLines(text),
   };
 }
 
@@ -129,8 +131,7 @@ function calculate(card) {
   }
 
   const fallback = card.quality ?? owo.DEFAULT_QUALITY;
-  const statRanges = def.qualityList || [];
-  result.weaponSlots = statRanges.map((range, i) => {
+  result.weaponSlots = (def.qualityList || []).map((range, i) => {
     const value = card.descPcts[i] ?? null;
     const quality = invertQuality(value, range);
     if (quality == null) result.warnings.push('Stat senjata tidak terbaca dari kartu; memakai kualitas rata-rata.');
@@ -249,12 +250,17 @@ function irwinHallCdf(x, n) {
   return total / factorial(n);
 }
 
-function rankChances(fixedSum, fixedCount, rerollCount) {
-  if (!rerollCount) return [];
-  const total = fixedCount + rerollCount;
+function rankBoundaries() {
   const bounds = [0];
   let acc = 0;
   for (const threshold of RANK_THRESHOLDS) { acc += threshold; bounds.push(acc * 100); }
+  return bounds;
+}
+
+function rankChances(fixedSum, fixedCount, rerollCount) {
+  if (!rerollCount) return [];
+  const total = fixedCount + rerollCount;
+  const bounds = rankBoundaries();
   const chances = [];
   for (let i = 0; i < battleEmoji.RANK_NAMES.length; i++) {
     const lo = (bounds[i] * total - fixedSum) / 100;
@@ -266,8 +272,7 @@ function rankChances(fixedSum, fixedCount, rerollCount) {
 }
 
 function pct(value) {
-  const rounded = Math.round(Number(value) * 100) / 100;
-  return String(rounded);
+  return String(Math.round(Number(value) * 100) / 100);
 }
 
 function rangeText(range) {
@@ -279,88 +284,133 @@ function slotLine(slot) {
   return `${slot.label} **${value}** (Range: ${rangeText(slot.range)} — ${battleEmoji.rankEmoji(slot.quality)} ${pct(slot.quality)}%)`;
 }
 
-function buildEmbeds(calc) {
-  const { card, def } = calc;
-  const content = def
-    ? `${battleEmoji.rankEmoji(calc.maxQuality)} **${pct(calc.maxQuality)}%** max｜${battleEmoji.weaponEmoji(def.id, calc.average)} \`${calc.blueprint}\``
-    : `⚠️ Senjata **${card.name}** belum ada di data battle.`;
-
-  const description = [
-    `**Pemilik:** ${card.owner || '-'}`,
-    `**Kualitas:** ${battleEmoji.rankEmoji(calc.average)} ${pct(calc.average)}%`,
-    `**Nilai Jual:** ${card.sell == null ? '-' : card.sell}`,
-    `**Kerusakan:** ${card.wear || '-'}`,
-    `**Biaya WP:** ${card.wp == null ? '-' : card.wp}`,
-  ].join('\n');
-
-  const embed = new EmbedBuilder()
-    .setColor(0x5865F2)
-    .setTitle(`${card.name}${card.code ? ` (\`${card.code}\`)` : ''}`)
-    .setDescription(description);
-
-  if (def) {
-    embed.addFields({
-      name: 'Quality ranges',
-      value: [
-        `Reroll pasif: Min **${pct(calc.passiveMin)}%** ⁞ Max **${pct(calc.maxQuality)}%**`,
-        'Reroll stat: Min **0%** ⁞ Max **100%**',
-      ].join('\n'),
-    });
-
-    const breakdown = [
-      ...calc.weaponSlots.map(slotLine),
-      ...calc.buffSlots.flatMap(buff => buff.slots.map(slotLine)),
-      ...(calc.mana && calc.mana.quality != null ? [slotLine(calc.mana)] : []),
-      ...calc.passiveSlots.flatMap(passive => passive.slots.map(slotLine)),
-    ];
-    if (breakdown.length) embed.addFields({ name: 'Breakdown', value: breakdown.join('\n') });
-
-    if (calc.rerollChances.length) {
-      embed.addFields({
-        name: 'Passive reroll chances',
-        value: calc.rerollChances.map(row => `${battleEmoji.rankEmoji(boundsMid(row.name))} ${row.name}: **${pct(row.chance * 100)}%**`).join('\n'),
-      });
-    }
-  }
-
-  if (calc.warnings.length) embed.addFields({ name: 'Catatan', value: calc.warnings.join('\n') });
-  if (card.reroll) embed.setFooter({ text: `Reroll: ${card.reroll.changed} | Percobaan: ${card.reroll.attempts}` });
-
-  return { content, embeds: [embed] };
+// Baris ringkasan persis seperti bot neon: tier emoji + max% + senjata + blueprint.
+function summaryText(calc) {
+  if (!calc.def) return `⚠️ Senjata **${calc.card.name}** belum ada di data battle.`;
+  return `${battleEmoji.rankEmoji(calc.maxQuality)} **${pct(calc.maxQuality)}%** max｜`
+    + `${battleEmoji.weaponEmoji(calc.def.id, calc.average)} \`${calc.blueprint}\``;
 }
 
-// Titik tengah band rank, untuk memilih emoji di daftar peluang.
+function breakdownLines(calc) {
+  return [
+    ...calc.weaponSlots.map(slotLine),
+    ...calc.buffSlots.flatMap(buff => buff.slots.map(slotLine)),
+    ...(calc.mana && calc.mana.quality != null ? [slotLine(calc.mana)] : []),
+    ...calc.passiveSlots.flatMap(passive => passive.slots.map(slotLine)),
+  ];
+}
+
+function detailSections(calc) {
+  const { card } = calc;
+  const header = [`## ${card.name}${card.code ? ` (\`${card.code}\`)` : ''}`, `**Kualitas:** ${battleEmoji.rankEmoji(calc.average)} ${pct(calc.average)}%`];
+  if (card.sell != null) header.push(`**Nilai Jual:** ${card.sell}`);
+  const sections = [header.join('\n')];
+
+  if (calc.def) {
+    sections.push([
+      '### Quality ranges',
+      `Reroll pasif: Min **${pct(calc.passiveMin)}%** ⁞ Max **${pct(calc.maxQuality)}%**`,
+      'Reroll stat: Min **0%** ⁞ Max **100%**',
+    ].join('\n'));
+
+    const breakdown = breakdownLines(calc);
+    if (breakdown.length) sections.push(['### Breakdown', ...breakdown].join('\n'));
+
+    if (calc.rerollChances.length) {
+      sections.push([
+        '### Passive reroll chances',
+        ...calc.rerollChances.map(row => `${battleEmoji.rankEmoji(boundsMid(row.name))} ${row.name}: **${pct(row.chance * 100)}%**`),
+      ].join('\n'));
+    }
+  }
+  if (calc.warnings.length) sections.push(['### Catatan', ...calc.warnings].join('\n'));
+  return sections;
+}
+
 function boundsMid(rankName) {
   const index = battleEmoji.RANK_NAMES.indexOf(rankName);
-  let acc = 0;
-  const bounds = [0];
-  for (const threshold of RANK_THRESHOLDS) { acc += threshold; bounds.push(acc * 100); }
+  const bounds = rankBoundaries();
   return index < 0 ? 0 : (bounds[index] + bounds[index + 1]) / 2;
 }
 
-async function autoReact(message) {
-  if (!message || message.author?.id !== LUCY_BOT_ID) return false;
-  if (!parseWeaponCard(message)) return false;
-  try {
-    await message.react(REACTION);
-    return true;
-  } catch {
-    return false;
+function buildSummaryContainer(calc, cardId) {
+  const container = new ContainerBuilder().setAccentColor(ACCENT);
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(summaryText(calc)));
+  container.addActionRowComponents(
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`${DETAIL_PREFIX}${cardId}`)
+        .setLabel('Detail')
+        .setEmoji('📊')
+        .setStyle(ButtonStyle.Secondary),
+    ),
+  );
+  return container;
+}
+
+function buildDetailContainer(calc) {
+  const container = new ContainerBuilder().setAccentColor(ACCENT);
+  for (const section of detailSections(calc)) {
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(section));
+  }
+  return container;
+}
+
+function pruneResponded(now) {
+  for (const [id, at] of responded) {
+    if (now - at > RESPOND_TTL) responded.delete(id);
   }
 }
 
-async function handleReaction(reaction, user) {
-  if (!reaction || user?.bot || reaction.emoji?.name !== REACTION) return false;
-  let message = reaction.message;
-  if (message?.partial && message.fetch) message = await message.fetch();
+// Balas kartu weapon dengan ringkasan + tombol Detail (sekali per pesan).
+async function autoRespond(message) {
+  if (!message || message.author?.id !== LUCY_BOT_ID) return false;
   const card = parseWeaponCard(message);
   if (!card) return false;
-  const payload = buildEmbeds(calculate(card));
-  if (message?.reply) await message.reply({ ...payload, allowedMentions: { parse: [] } });
+  const cardId = card.messageId || message.id;
+  const now = Date.now();
+  pruneResponded(now);
+  if (responded.has(cardId)) return false;
+  responded.set(cardId, now);
+  try {
+    await message.reply({
+      components: [buildSummaryContainer(calculate(card), cardId)],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { repliedUser: false, parse: [] },
+    });
+    return true;
+  } catch (error) {
+    responded.delete(cardId);
+    throw error;
+  }
+}
+
+function isDetailButton(customId) {
+  return typeof customId === 'string' && customId.startsWith(DETAIL_PREFIX);
+}
+
+// Klik "📊 Detail": ambil ulang kartu sumber lalu tampilkan rincian.
+async function handleButton(interaction) {
+  if (!isDetailButton(interaction?.customId)) return false;
+  const cardId = interaction.customId.slice(DETAIL_PREFIX.length);
+  let card = null;
+  try {
+    const source = await interaction.channel.messages.fetch(cardId);
+    card = parseWeaponCard(source);
+  } catch { /* pesan sumber hilang */ }
+  if (!card) {
+    await interaction.reply({ content: 'Kartu weapon tidak ditemukan lagi.', flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  await interaction.reply({
+    components: [buildDetailContainer(calculate(card))],
+    flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+  });
   return true;
 }
 
 module.exports = {
-  REACTION, LUCY_BOT_ID, parseWeaponCard, calculate, buildEmbeds, buildBlueprint,
-  invertQuality, rankChances, autoReact, handleReaction,
+  LUCY_BOT_ID, DETAIL_PREFIX, parseWeaponCard, calculate, buildBlueprint, invertQuality,
+  rankChances, summaryText, detailSections, buildSummaryContainer, buildDetailContainer,
+  autoRespond, isDetailButton, handleButton,
 };
