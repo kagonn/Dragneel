@@ -45,6 +45,7 @@ describe('petTracker parse', () => {
     assert.equal(speciesInfo('chipmunk').rank, 'uncommon');
     assert.equal(speciesInfo('rooster').rank, 'uncommon');
     assert.equal(speciesInfo('bug').rank, 'common');
+    assert.equal(speciesInfo('lawliet').rank, 'cpatreon', 'dari JSON dex');
   });
 
   it('rank emoji custom dari prefiks nama', () => {
