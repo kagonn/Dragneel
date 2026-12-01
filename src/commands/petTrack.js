@@ -1,29 +1,25 @@
-// Command catchlist Pet Tracker: `[prefix]pettrack` / `dpt`.
-// `dpt` langsung menampilkan catchlist; `pettrack list add S M H` mengatur rank
-// yang di-track. Tracker default NONAKTIF sampai ada rank yang diatur.
+// Command catchlist Pet Tracker: `[prefix]pettrack` / `[prefix]pt` (dpt).
+// `dpt` = tampilkan catchlist; `dpt L M` = track & tampilkan rank Legendary/Mythic.
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { getGuildSettings } = require('../utils/storage');
 const storage = require('../utils/petTrackerStorage');
+const { RANK_ALIASES, RANK_EMOJI, normalizeRanks, rankEmoji, rankEmojis } = require('../utils/petRanks');
 
 const BUTTON_PREFIX = 'pettrack:';
 const PAGE_SIZE = 10;
 const WIB_OFFSET = 7 * 60 * 60 * 1000;
 const COLOR = 0x2b8fd9;
 
-const { RANK_ALIASES, RANK_EMOJI, normalizeRanks, rankEmoji, rankEmojis } = require('../utils/petRanks');
-
 function helpText(prefix) {
   return [
     '🐾 **Pet Tracker** — catat pet yang kamu temukan saat hunt (global, lintas server).',
-    `\`${prefix} pettrack list add S M H\` — track rank (S=special, M=mythic, H=hidden, dst.)`,
-    `\`${prefix} pettrack list remove S\` — hapus rank dari track`,
-    `\`${prefix} pettrack list clear\` — kosongkan rank (tracker off)`,
-    `\`${prefix} pettrack on|off\` — aktif/nonaktif`,
-    `\`${prefix} pettrack status\` — lihat konfigurasi`,
-    `\`${prefix} pettrack list\` — lihat catchlist`,
-    `\`${prefix} pettrack list rank:fabled from:2026-11-01 to:2026-12-01 page:2\` — filter`,
-    `\`${prefix} pettrack reset confirm\` — hapus semua catchlist kamu`,
-    `\`${prefix} pettrack reset all confirm\` — (admin) hapus semua catchlist semua user`,
+    `\`${prefix}pt\` — lihat catchlist`,
+    `\`${prefix}pt L M\` — track & tampilkan rank Legendary + Mythic`,
+    `\`${prefix}pt add S\` / \`${prefix}pt remove S\` — tambah/hapus rank yang di-track`,
+    `\`${prefix}pt on\` / \`${prefix}pt off\` — aktif/nonaktif`,
+    `\`${prefix}pt status\` — lihat konfigurasi`,
+    `\`${prefix}pt delete all confirm\` — hapus semua catchlist kamu`,
+    `\`${prefix}pt delete L M\` — hapus catchlist rank Legendary/Mythic`,
     '',
     'Huruf rank: C common, U uncommon, R rare, E epic, M mythic, L legendary, F fabled, S special, H hidden, D distorted, CP cpatreon, P patreon, G gem, N normal.',
   ].join('\n');
@@ -59,7 +55,7 @@ function startOfDayWib(value) {
 }
 
 function parseFilters(args) {
-  const filters = { rank: null, from: null, to: null, page: 1 };
+  const filters = { ranks: [], rank: null, from: null, to: null, page: 1 };
   for (const arg of args || []) {
     const match = /^(rank|from|to|page)[:=](.+)$/i.exec(arg);
     if (!match) continue;
@@ -77,24 +73,28 @@ function parseFilters(args) {
 }
 
 function filterLabel(filters, specialTokens = {}) {
+  let rankPart;
+  if (filters.ranks && filters.ranks.length) rankPart = `rank=${filters.ranks.map(rank => rankEmoji(rank, specialTokens)).join(' ')}`;
+  else if (filters.rank) rankPart = `rank=${rankEmoji(filters.rank, specialTokens)}`;
+  else rankPart = 'semua rank';
   return [
-    filters.rank ? `rank=${rankEmoji(filters.rank, specialTokens)}` : 'semua rank',
+    rankPart,
     filters.from != null ? `dari ${formatDate(filters.from)}` : 'awal',
     filters.to != null ? `sampai ${formatDate(filters.to)}` : 'sekarang',
   ].join(', ');
 }
 
 function buttonId(page, filters) {
-  const rank = filters.rank || '-';
+  const rankParam = filters.ranks && filters.ranks.length ? filters.ranks.join(',') : (filters.rank || '-');
   const from = filters.from != null ? String(filters.from) : '-';
   const to = filters.to != null ? String(filters.to) : '-';
-  return BUTTON_PREFIX + page + ':' + rank + ':' + from + ':' + to;
+  return BUTTON_PREFIX + page + ':' + rankParam + ':' + from + ':' + to;
 }
 
 function buildView({ userId, displayName, avatar, filters, prefix }) {
   const config = storage.getConfig(userId);
   const specialTokens = storage.rankEmojiMap();
-  const query = { rank: filters.rank, from: filters.from, to: filters.to };
+  const query = { ranks: filters.ranks, rank: filters.rank, from: filters.from, to: filters.to };
   const total = storage.countFinds(userId, query);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(Math.max(1, Number(filters.page) || 1), pages);
@@ -109,7 +109,7 @@ function buildView({ userId, displayName, avatar, filters, prefix }) {
     }).join('\n')
     : '_Belum ada catch._';
   if (!config.enabled || !config.ranks.length) {
-    description += `\n\n_Tracker nonaktif. Atur rank dulu: \`${prefix || 'd'} pettrack list add S M H\`_`;
+    description += `\n\n_Tracker nonaktif. Atur rank dulu: \`${prefix || 'd'}pt L M\`_`;
   }
   const embed = new EmbedBuilder()
     .setAuthor({ name: `${displayName || 'User'}'s catchlist`, iconURL: avatar || undefined })
@@ -149,72 +149,79 @@ async function handlePetTrackCommand(message, args, prefix, deps = {}) {
   const sub = (args[0] || '').toLowerCase();
   const rawSub = String(deps.rawSub || '').toLowerCase();
 
-  // `dpt` (prefix + "pt") langsung menampilkan catchlist.
-  if (!sub) {
-    if (['pt', 'dpt'].includes(rawSub)) {
-      const { embed, components } = renderView(message, prefix, parseFilters([]));
-      return send(message, { embeds: [embed], components });
-    }
-    return send(message, { content: helpText(prefix) });
-  }
-
   if (['help', 'bantuan', '?'].includes(sub)) return send(message, { content: helpText(prefix) });
-
-  if (['on', 'nyalakan', 'aktifkan', 'off', 'matikan', 'nonaktifkan'].includes(sub)) {
-    const config = storage.getConfig(userId);
-    const enabled = ['on', 'nyalakan', 'aktifkan'].includes(sub);
-    if (enabled && !config.ranks.length) {
-      return send(message, { content: `⚠️ Belum ada rank di-track. Set dulu: \`${prefix} pettrack list add S M H\`` });
-    }
-    return send(message, { content: statusText(storage.setConfig(userId, { enabled, ranks: config.ranks }), storage.rankEmojiMap()) });
-  }
 
   if (['status', 'info'].includes(sub)) {
     return send(message, { content: statusText(storage.getConfig(userId), storage.rankEmojiMap()) });
   }
 
-  if (['reset', 'hapus', 'clear'].includes(sub)) {
-    const target = (args[1] || '').toLowerCase();
-    if (['all', 'semua'].includes(target)) {
-      if (!deps.admin) {
-        return send(message, { content: '⛔ Hanya admin server atau developer yang bisa reset semua user.' });
-      }
-      if ((args[2] || '').toLowerCase() !== 'confirm') {
-        return send(message, { content: `⚠️ Ini akan menghapus **SEMUA** catchlist semua user. Jalankan \`${prefix} pettrack reset all confirm\` untuk lanjut.` });
-      }
-      const removed = storage.clearAll();
-      return send(message, { content: `🗑️ Semua catchlist dihapus (${removed} entri, semua user).` });
+  // Admin/developer saja — sengaja tidak ditampilkan di bantuan publik.
+  if (sub === 'reset') {
+    if (!deps.admin) return send(message, { content: '⛔ Hanya admin server atau developer yang bisa reset semua user.' });
+    if ((args[1] || '').toLowerCase() !== 'all' || (args[2] || '').toLowerCase() !== 'confirm') {
+      return send(message, { content: `⚠️ Jalankan \`${prefix}pt reset all confirm\` untuk menghapus data SEMUA user.` });
     }
-    if (target !== 'confirm') {
-      return send(message, { content: `⚠️ Ini akan menghapus **semua** catchlist kamu. Jalankan \`${prefix} pettrack reset confirm\` untuk lanjut.` });
-    }
-    const removed = storage.clearFinds(userId);
-    return send(message, { content: `🗑️ Catchlist kamu dihapus (${removed} entri).` });
+    const removed = storage.clearAll();
+    return send(message, { content: `🗑️ Semua catchlist dihapus (${removed} entri, semua user).` });
   }
 
-  if (sub === 'list') {
-    const action = (args[1] || '').toLowerCase();
-    if (['add', 'tambah', 'remove', 'hapus', 'clear', 'reset', 'kosong'].includes(action)) {
-      const config = storage.getConfig(userId);
-      let ranks = [...config.ranks];
-      if (['clear', 'reset', 'kosong'].includes(action)) {
-        ranks = [];
-      } else {
-        const input = normalizeRanks(args.slice(2));
-        if (!input.length) return send(message, { content: `Format: \`${prefix} pettrack list add S M H\`` });
-        if (['add', 'tambah'].includes(action)) ranks = [...new Set([...ranks, ...input])];
-        else ranks = ranks.filter(rank => !input.includes(rank));
-      }
-      const saved = storage.setConfig(userId, { enabled: ranks.length > 0, ranks });
-      return send(message, { content: statusText(saved, storage.rankEmojiMap()) });
+  if (['on', 'off', 'clear', 'kosong'].includes(sub)) {
+    const config = storage.getConfig(userId);
+    if (sub === 'on' && !config.ranks.length) {
+      return send(message, { content: `⚠️ Belum ada rank di-track. Set dulu: \`${prefix}pt L M\`` });
     }
-    const { embed, components } = renderView(message, prefix, parseFilters(args.slice(1)));
-    return send(message, { embeds: [embed], components });
+    const enabled = sub === 'on';
+    const ranks = ['clear', 'kosong'].includes(sub) ? [] : config.ranks;
+    const saved = storage.setConfig(userId, { enabled: enabled && ranks.length > 0, ranks });
+    return send(message, { content: statusText(saved, storage.rankEmojiMap()) });
   }
 
+  if (['add', 'tambah', 'remove', 'hapus'].includes(sub)) {
+    const input = normalizeRanks(args.slice(1));
+    if (!input.length) return send(message, { content: `Format: \`${prefix}pt add L M\` atau \`${prefix}pt remove L M\`` });
+    const config = storage.getConfig(userId);
+    const ranks = ['add', 'tambah'].includes(sub)
+      ? [...new Set([...config.ranks, ...input])]
+      : config.ranks.filter(rank => !input.includes(rank));
+    const saved = storage.setConfig(userId, { enabled: ranks.length > 0, ranks });
+    return send(message, { content: statusText(saved, storage.rankEmojiMap()) });
+  }
+
+  if (['delete', 'del'].includes(sub)) {
+    const rest = args.slice(1);
+    if ((rest[0] || '').toLowerCase() === 'all') {
+      if ((rest[1] || '').toLowerCase() !== 'confirm') {
+        return send(message, { content: `⚠️ Ini akan menghapus **semua** catchlist kamu. Jalankan \`${prefix}pt delete all confirm\` untuk lanjut.` });
+      }
+      const removed = storage.deleteFinds(userId, null);
+      return send(message, { content: `🗑️ Catchlist kamu dihapus (${removed} entri).` });
+    }
+    const ranks = normalizeRanks(rest);
+    if (!ranks.length) return send(message, { content: `Format: \`${prefix}pt delete L M\` atau \`${prefix}pt delete all confirm\`` });
+    const removed = storage.deleteFinds(userId, ranks);
+    return send(message, { content: `🗑️ Catchlist rank ${rankEmojis(ranks, storage.rankEmojiMap())} dihapus (${removed} entri).` });
+  }
+
+  // Filter lama: rank:... from:... to:... page:...
   if (/^(rank|from|to|page)[:=]/i.test(args[0] || '')) {
     const { embed, components } = renderView(message, prefix, parseFilters(args));
     return send(message, { embeds: [embed], components });
+  }
+
+  // `dpt L M` — set rank yang di-track + tampilkan yang tersimpan untuk rank itu.
+  const ranks = normalizeRanks(args);
+  if (ranks.length) {
+    storage.setConfig(userId, { enabled: true, ranks });
+    const { embed, components } = renderView(message, prefix, { ranks, page: 1 });
+    return send(message, { embeds: [embed], components });
+  }
+
+  if (!sub) {
+    if (['pt', 'dpt'].includes(rawSub)) {
+      const { embed, components } = renderView(message, prefix, { page: 1 });
+      return send(message, { embeds: [embed], components });
+    }
+    return send(message, { content: helpText(prefix) });
   }
 
   return send(message, { content: helpText(prefix) });
@@ -227,9 +234,11 @@ function isButton(customId) {
 async function handleButton(interaction) {
   if (!isButton(interaction?.customId)) return false;
   const parts = interaction.customId.split(':');
+  const rankParam = parts[2] && parts[2] !== '-' ? parts[2] : '';
   const filters = {
     page: Math.max(1, parseInt(parts[1], 10) || 1),
-    rank: parts[2] && parts[2] !== '-' ? parts[2] : null,
+    ranks: rankParam ? rankParam.split(',').filter(Boolean) : [],
+    rank: null,
     from: parts[3] && parts[3] !== '-' ? Number(parts[3]) : null,
     to: parts[4] && parts[4] !== '-' ? Number(parts[4]) : null,
   };
