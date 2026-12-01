@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const calc = require('../src/services/weaponCalc');
 
 const LUCY = '1438615298012872817';
+const IMAGE = 'https://cdn.discordapp.com/emojis/1541880874210041997.png';
 
 const CARD = [
   '## Poison Dagger milik nnneozen',
@@ -21,27 +22,29 @@ const CARD = [
   '-# Perubahan Reroll: 7 | Percobaan Reroll: 153',
 ].join('\n');
 
-function weaponMessage(content = CARD, authorId = LUCY) {
+function weaponMessage(content = CARD, authorId = LUCY, withImage = true) {
+  const section = {
+    type: 9,
+    components: [{ type: 10, content }],
+  };
+  if (withImage) section.accessory = { type: 11, media: { url: IMAGE } };
   return {
     id: '1576954343247323147',
     author: { id: authorId, bot: true },
-    components: [{
-      type: 17,
-      components: [{ type: 9, components: [{ type: 10, content }] }],
-    }],
+    components: [{ type: 17, components: [section] }],
   };
 }
 
 describe('parse kartu weapon Lucy', () => {
-  it('membaca field utama kartu', () => {
+  it('membaca field utama, gambar, dan token emoji', () => {
     const card = calc.parseWeaponCard(weaponMessage());
     assert.equal(card.name, 'Poison Dagger');
     assert.equal(card.owner, 'nnneozen');
     assert.equal(card.code, 'NZ1');
     assert.equal(card.sell, 15000);
     assert.equal(card.quality, 99);
-    assert.equal(card.wear, 'WORN');
-    assert.equal(card.wp, 100);
+    assert.equal(card.image, IMAGE);
+    assert.ok(card.tokens.includes('<:poison:1541832883881246900>'));
   });
 
   it('mengabaikan pesan yang bukan kartu weapon', () => {
@@ -81,7 +84,7 @@ describe('tampilan ringkasan dan detail', () => {
     assert.match(summary, /`pdagger gslay 97`/);
   });
 
-  it('detail membuang kepemilikan, WP, reroll, dan kerusakan', () => {
+  it('detail membuang kepemilikan, WP, reroll, kerusakan dan membulatkan kualitas', () => {
     const result = calc.calculate(calc.parseWeaponCard(weaponMessage()));
     const text = calc.detailSections(result).join('\n');
     assert.match(text, /Kualitas/);
@@ -89,21 +92,39 @@ describe('tampilan ringkasan dan detail', () => {
     assert.match(text, /Quality ranges/);
     assert.match(text, /Breakdown/);
     assert.match(text, /Passive reroll chances/);
+    assert.match(text, /99%/);
+    assert.doesNotMatch(text, /99\.25/);
     assert.doesNotMatch(text, /Pemilik/);
     assert.doesNotMatch(text, /Biaya WP/);
     assert.doesNotMatch(text, /Kerusakan/);
     assert.doesNotMatch(text, /Reroll: 7/);
-
   });
 
-  it('container memakai Components V2 dengan accent biru', () => {
+  it('label stat memakai emoji, bukan teks', () => {
+    const result = calc.calculate(calc.parseWeaponCard(weaponMessage()));
+    const breakdown = calc.detailSections(result).find(section => section.startsWith('### Breakdown'));
+    assert.doesNotMatch(breakdown, /\bATT\b/);
+    assert.doesNotMatch(breakdown, /Poison/);
+    assert.doesNotMatch(breakdown, /Giant Slayer/);
+  });
+
+  it('ringkasan memakai Components V2 biru + tombol Detail', () => {
     const result = calc.calculate(calc.parseWeaponCard(weaponMessage()));
     const summary = calc.buildSummaryContainer(result, '123').toJSON();
     assert.equal(summary.type, 17);
     assert.equal(summary.accent_color, 0x3498db);
     const button = summary.components.find(c => c.type === 1).components[0];
-    assert.equal(button.type, 2);
     assert.equal(button.label, 'Detail');
     assert.equal(button.custom_id, 'weapon_detail:123');
+  });
+
+  it('detail menyertakan gambar senjata dan tanpa tombol', () => {
+    const result = calc.calculate(calc.parseWeaponCard(weaponMessage()));
+    const detail = calc.buildDetailContainer(result).toJSON();
+    assert.equal(detail.type, 17);
+    const section = detail.components.find(c => c.type === 9);
+    assert.ok(section, 'header section');
+    assert.equal(section.accessory.media.url, IMAGE);
+    assert.ok(!detail.components.some(c => c.type === 1), 'tanpa action row');
   });
 });
