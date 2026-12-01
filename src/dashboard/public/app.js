@@ -61,6 +61,9 @@ function renderSettings(settings) {
   $('auto-delete-ignore-commands').checked = ad.ignoreCommands !== false;
   $('auto-delete-bot-mode').value = ad.botMode || 'off';
   $('auto-delete-bot-ids').value = (ad.botIds || []).join('\n');
+  $('auto-delete-keep-ids').value = (ad.keepIds || []).join('\n');
+  $('auto-delete-keep-keywords').value = (ad.keepKeywords || []).join('\n');
+  $('auto-delete-keep-match').value = ad.keepMatch || 'contains';
 }
 function setDonationStatus(message, bad = false) {
   const box = $('donation-status');
@@ -448,7 +451,14 @@ function collectSettings() {
       delaySeconds: Number($('auto-delete-delay').value || 0),
       ignoreCommands: $('auto-delete-ignore-commands').checked,
       botMode: $('auto-delete-bot-mode').value,
-      botIds: $('auto-delete-bot-ids').value.split(/[\s,]+/).map(item => item.trim()).filter(Boolean)
+      botIds: $('auto-delete-bot-ids').value.split(/[\s,]+/).map(item => item.trim()).filter(Boolean),
+      keepIds: $('auto-delete-keep-ids').value.split(/[\s,]+/).map(item => {
+        const link = /\/channels\/\d{17,20}\/\d{17,20}\/(\d{17,20})/.exec(item);
+        const raw = /^\d{17,20}$/.exec(item);
+        return link ? link[1] : raw ? raw[1] : '';
+      }).filter(Boolean),
+      keepKeywords: $('auto-delete-keep-keywords').value.split(/[\r\n,]+/).map(item => item.trim()).filter(Boolean),
+      keepMatch: $('auto-delete-keep-match').value
     }
   };
 }

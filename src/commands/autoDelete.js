@@ -18,6 +18,11 @@ function helpText(prefix) {
     `\`${prefix} autodelete filter <kata1, kata2>\` — kata kunci isi (kosong = semua)`,
     `\`${prefix} autodelete filter clear\` — hapus filter`,
     `\`${prefix} autodelete delay <0-86400>\` — jeda hapus (detik)`,
+    `\`${prefix} autodelete keep add|remove <link|ID>\` — kecualikan pesan tertentu`,
+    `\`${prefix} autodelete keep clear\` — kosongkan pengecualian ID`,
+    `\`${prefix} autodelete keepfilter <kata1, kata2>\` — kecualikan berdasarkan isi`,
+    `\`${prefix} autodelete keepfilter clear\``,
+    `\`${prefix} autodelete keepmatch contains|exact|regex\``,
     `\`${prefix} autodelete ignore on|off\` — abaikan pesan perintah`,
     `\`${prefix} autodelete status\` — lihat pengaturan`,
   ].join('\n');
@@ -37,6 +42,18 @@ function parseBotIds(args) {
   for (const arg of args || []) {
     const match = /^<@!?(\d{17,20})>$/.exec(arg) || /^(\d{17,20})$/.exec(arg);
     if (match) ids.push(match[1]);
+  }
+  return ids;
+}
+
+// Terima link pesan Discord atau ID pesan mentah.
+function parseMessageIds(args) {
+  const ids = [];
+  for (const arg of args || []) {
+    const link = /\/channels\/\d{17,20}\/\d{17,20}\/(\d{17,20})/.exec(arg);
+    const raw = /^(\d{17,20})$/.exec(arg);
+    const id = link ? link[1] : raw ? raw[1] : null;
+    if (id) ids.push(id);
   }
   return ids;
 }
@@ -125,6 +142,40 @@ async function handleAutoDeleteCommand(message, args, prefix, deps = {}) {
     return reply('✅ Mode cocok diperbarui.', updateConfig(message.guildId, { match: value }));
   }
 
+  if (['keep', 'kecuali'].includes(sub)) {
+    const action = (rest[0] || '').toLowerCase();
+    if (['clear', 'reset', 'kosong'].includes(action)) {
+      return reply('🗑️ Pengecualian pesan dikosongkan.', updateConfig(message.guildId, { keepIds: [] }));
+    }
+    const addRemove = ['add', 'tambah', 'remove', 'hapus', 'set'].includes(action);
+    const ids = parseMessageIds(addRemove ? rest.slice(1) : rest);
+    if (!ids.length) {
+      return send(message, `Format: \`${prefix} autodelete keep add <link|ID>\` atau \`${prefix} autodelete keep remove <link|ID>\``);
+    }
+    const current = getGuildSettings(message.guildId).autoDelete.keepIds || [];
+    let next;
+    if (['add', 'tambah'].includes(action)) next = [...new Set([...current, ...ids])];
+    else if (['remove', 'hapus'].includes(action)) next = current.filter(id => !ids.includes(id));
+    else next = [...new Set(ids)];
+    return reply('✅ Pengecualian pesan diperbarui.', updateConfig(message.guildId, { keepIds: next }));
+  }
+
+  if (['keepfilter', 'kecualifilter'].includes(sub)) {
+    if (['clear', 'reset', 'kosong'].includes((rest[0] || '').toLowerCase())) {
+      return reply('🗑️ Filter kecuali dikosongkan.', updateConfig(message.guildId, { keepKeywords: [] }));
+    }
+    const text = rest.join(' ').trim();
+    if (!text) return send(message, `Format: \`${prefix} autodelete keepfilter <kata1, kata2>\` atau \`${prefix} autodelete keepfilter clear\``);
+    const keywords = [...new Set(text.split(',').map(item => item.trim()).filter(Boolean))];
+    return reply('✅ Filter kecuali diperbarui.', updateConfig(message.guildId, { keepKeywords: keywords }));
+  }
+
+  if (['keepmatch', 'kecualimatch'].includes(sub)) {
+    const value = (rest[0] || '').toLowerCase();
+    if (!autoDelete.MATCHES.includes(value)) return send(message, `Format: \`${prefix} autodelete keepmatch contains|exact|regex\``);
+    return reply('✅ Mode cocok kecuali diperbarui.', updateConfig(message.guildId, { keepMatch: value }));
+  }
+
   if (['filter', 'isi'].includes(sub)) {
     if (['clear', 'reset', 'kosong'].includes((rest[0] || '').toLowerCase())) {
       return reply('🗑️ Filter isi dikosongkan (semua pesan).', updateConfig(message.guildId, { keywords: [] }));
@@ -155,4 +206,4 @@ async function handleAutoDeleteCommand(message, args, prefix, deps = {}) {
   return send(message, helpText(prefix));
 }
 
-module.exports = { handleAutoDeleteCommand, helpText, parseChannelIds, parseBotIds };
+module.exports = { handleAutoDeleteCommand, helpText, parseChannelIds, parseBotIds, parseMessageIds };

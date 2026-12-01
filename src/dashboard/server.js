@@ -62,7 +62,10 @@ function publicSettings(settings) {
       delaySeconds: Number(settings.autoDelete?.delaySeconds || 0),
       ignoreCommands: settings.autoDelete?.ignoreCommands !== false,
       botMode: ['off', 'include', 'exclude'].includes(settings.autoDelete?.botMode) ? settings.autoDelete.botMode : 'off',
-      botIds: Array.isArray(settings.autoDelete?.botIds) ? settings.autoDelete.botIds : []
+      botIds: Array.isArray(settings.autoDelete?.botIds) ? settings.autoDelete.botIds : [],
+      keepIds: Array.isArray(settings.autoDelete?.keepIds) ? settings.autoDelete.keepIds : [],
+      keepKeywords: Array.isArray(settings.autoDelete?.keepKeywords) ? settings.autoDelete.keepKeywords : [],
+      keepMatch: ['contains', 'exact', 'regex'].includes(settings.autoDelete?.keepMatch) ? settings.autoDelete.keepMatch : 'contains'
     },
     family100: { enabled: settings.family100?.enabled !== false, channelId: settings.family100?.channelId || '', durationSeconds: Number(settings.family100?.durationSeconds || 0) },
     lucyCounter: { enabled: Boolean(settings.lucyCounter?.enabled), targetEnabled: Boolean(settings.lucyCounter?.targetEnabled), targetGoal: Number(settings.lucyCounter?.targetGoal || 0), targetMessage: settings.lucyCounter?.targetMessage || '🎉 Target Lucy tercapai!', targetChannelId: settings.lucyCounter?.targetChannelId || '', targetStartTime: settings.lucyCounter?.targetStartTime || '12:00', targetStopTime: settings.lucyCounter?.targetStopTime || '10:00', blacklistedChannelIds: Array.isArray(settings.lucyCounter?.blacklistedChannelIds) ? settings.lucyCounter.blacklistedChannelIds : [], whitelistedChannelIds: Array.isArray(settings.lucyCounter?.whitelistedChannelIds) ? settings.lucyCounter.whitelistedChannelIds : [] }
@@ -130,6 +133,17 @@ function validateSettings(input) {
   const adBotIds = [...new Set(Array.isArray(ad.botIds) ? ad.botIds.map(String) : [])];
   if (adBotIds.some(id => !/^\d{17,20}$/.test(id))) throw new Error('Daftar bot Auto Delete berisi ID yang tidak valid.');
   if (adBotIds.length > 100) throw new Error('Maksimal 100 bot pada filter Auto Delete.');
+  const adKeepIds = [...new Set((Array.isArray(ad.keepIds) ? ad.keepIds : []).map(value => {
+    const text = String(value ?? '').trim();
+    const link = /\/channels\/\d{17,20}\/\d{17,20}\/(\d{17,20})/.exec(text);
+    return link ? link[1] : text;
+  }))];
+  if (adKeepIds.some(id => !/^\d{17,20}$/.test(id))) throw new Error('Daftar pesan dikecualikan berisi ID yang tidak valid.');
+  if (adKeepIds.length > 100) throw new Error('Maksimal 100 pesan dikecualikan.');
+  const adKeepKeywords = [...new Set((Array.isArray(ad.keepKeywords) ? ad.keepKeywords : []).map(k => String(k).trim()).filter(Boolean))];
+  if (adKeepKeywords.length > 50) throw new Error('Maksimal 50 kata kunci pengecualian.');
+  if (adKeepKeywords.some(k => k.length > 200)) throw new Error('Kata kunci pengecualian maksimal 200 karakter.');
+  const adKeepMatch = ['contains', 'exact', 'regex'].includes(ad.keepMatch) ? ad.keepMatch : 'contains';
   return {
     enabled: input.enabled,
     channelId,
@@ -154,7 +168,10 @@ function validateSettings(input) {
       delaySeconds: adDelay,
       ignoreCommands: ad.ignoreCommands === undefined ? true : Boolean(ad.ignoreCommands),
       botMode: adBotMode,
-      botIds: adBotIds
+      botIds: adBotIds,
+      keepIds: adKeepIds,
+      keepKeywords: adKeepKeywords,
+      keepMatch: adKeepMatch
     }
   };
 }
