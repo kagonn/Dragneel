@@ -120,9 +120,25 @@ const SPECIES = {
   glitchzebra: { name: 'GlitchZebra', rank: 'distorted' },
 };
 
+// Data dex hasil ekspor (opsional): melengkapi/menimpa tabel manual.
+let DEX_SPECIES = {};
+try {
+  const data = require('../data/animalRanks.json');
+  for (const animal of data.animals || []) {
+    if (!animal?.key) continue;
+    const entry = { name: animal.name, rank: animal.rank };
+    DEX_SPECIES[animal.key] = DEX_SPECIES[animal.key] || entry;
+    const base = animal.key.replace(/\d+$/, '');
+    DEX_SPECIES[base] = DEX_SPECIES[base] || entry;
+  }
+} catch {
+  DEX_SPECIES = {};
+}
+
 function speciesInfo(shortcode) {
-  const key = String(shortcode || '').toLowerCase().replace(/\d+$/, '');
-  return SPECIES[key] || null;
+  const raw = String(shortcode || '').toLowerCase();
+  const base = raw.replace(/\d+$/, '');
+  return DEX_SPECIES[raw] || DEX_SPECIES[base] || SPECIES[base] || null;
 }
 
 function normalizeRanks(inputs) {
