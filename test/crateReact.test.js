@@ -20,21 +20,31 @@ function msg(content, authorId = LUCY) {
   return { id: '1', author: { id: authorId, bot: true }, content };
 }
 
+const battleEmoji = require('../src/services/battleEmoji');
+
 describe('crateReact rank detection', () => {
-  it('contoh crate dengan rank tertinggi epic', () => {
+  it('contoh crate dengan rank tertinggi epic → 👎 (bukan emoji epic)', () => {
     assert.equal(crate.highestRank(msg(CRATE)), 3);
     assert.equal(crate.reactionFor(3), '👎');
+    assert.notEqual(crate.reactionFor(3), battleEmoji.rankEmoji(70));
   });
 
-  it('rank tertinggi fabled → 🎉', () => {
+  it('fabled memakai emoji fabled', () => {
     const text = 'membuka 1 Weapon Crate\ndan menemukan: <:fpdagger:1541880906220830810>';
     assert.equal(crate.highestRank(msg(text)), 6);
-    assert.equal(crate.reactionFor(6), '🎉');
+    assert.equal(crate.reactionFor(6), battleEmoji.rankEmoji(99.5));
+    assert.notEqual(crate.reactionFor(6), '👎');
   });
 
-  it('rank tertinggi legendary → 🔥 dan mythic → 👍', () => {
-    assert.equal(crate.reactionFor(crate.highestRank(msg('membuka Weapon Crate\ndan menemukan: <:lpdagger:1541880874210041997>'))), '🔥');
-    assert.equal(crate.reactionFor(crate.highestRank(msg('membuka Weapon Crate\ndan menemukan: <:mpdagger:1541880834108301482>'))), '👍');
+  it('legendary/mythic memakai emoji rank masing-masing', () => {
+    assert.equal(
+      crate.reactionFor(crate.highestRank(msg('membuka Weapon Crate\ndan menemukan: <:lpdagger:1541880874210041997>'))),
+      battleEmoji.rankEmoji(96.5),
+    );
+    assert.equal(
+      crate.reactionFor(crate.highestRank(msg('membuka Weapon Crate\ndan menemukan: <:mpdagger:1541880834108301482>'))),
+      battleEmoji.rankEmoji(87),
+    );
   });
 
   it('mengabaikan pesan yang bukan crate atau bukan Lucy', () => {

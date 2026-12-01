@@ -1,13 +1,16 @@
 // Reaksi otomatis untuk pesan buka Weapon Crate dari Lucy. Bot membaca emoji
-// senjata yang ditemukan, menentukan rank tertinggi, lalu memberi reaksi sesuai
-// rank itu (epic dan ke bawah = 👎, mythic = 👍, legendary = 🔥, fabled = 🎉).
+// senjata yang ditemukan, menentukan rank tertinggi, lalu memberi reaksi berupa
+// emoji rank itu sendiri — kecuali Epic yang memakai 👎 (bukan emoji Epic).
 const owo = require('../data/owoBattle');
+const battleEmoji = require('./battleEmoji');
 
 const LUCY_BOT_ID = process.env.LUCY_BOT_ID || '1438615298012872817';
 
 // Urutan rank sama dengan array emoji senjata (common → fabled).
 const RANKS = ['common', 'uncommon', 'rare', 'epic', 'mythic', 'legendary', 'fabled'];
-const REACTIONS = ['👎', '👎', '👎', '👎', '👍', '🔥', '🎉'];
+// Quality wakil tiap rank agar rankEmoji() memilih emoji rank yang tepat.
+const RANK_MID = [10, 30, 50, 70, 87, 96.5, 99.5];
+const EPIC_INDEX = RANKS.indexOf('epic');
 
 // ID emoji senjata → index rank. Mencakup varian biasa dan pristine.
 const rankById = new Map();
@@ -52,8 +55,11 @@ function highestRank(message) {
   return highest >= 0 ? highest : null;
 }
 
+// Emoji rank itu sendiri, kecuali Epic → 👎.
 function reactionFor(rank) {
-  return rank == null ? null : REACTIONS[rank] || null;
+  if (rank == null || rank < 0) return null;
+  if (rank === EPIC_INDEX) return '👎';
+  return battleEmoji.rankEmoji(RANK_MID[rank]);
 }
 
 async function autoReact(message) {
@@ -67,4 +73,4 @@ async function autoReact(message) {
   }
 }
 
-module.exports = { LUCY_BOT_ID, RANKS, REACTIONS, rankById, highestRank, reactionFor, autoReact };
+module.exports = { LUCY_BOT_ID, RANKS, RANK_MID, EPIC_INDEX, rankById, highestRank, reactionFor, autoReact };
