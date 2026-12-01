@@ -56,6 +56,9 @@ describe('petTracker parse', () => {
     assert.equal(tracker.rankFromName('hbee'), 'hidden');
     assert.equal(tracker.rankFromName('pgorilla'), 'patreon');
     assert.equal(tracker.rankFromName('cpgorilla'), 'cpatreon');
+    assert.equal(tracker.rankFromName('gpanda'), 'gem');
+    assert.equal(tracker.stripPrefix('gpanda'), 'Panda');
+    assert.equal(tracker.rankFromName('gorilla'), 'unknown', 'g hanya untuk spesies gem');
     assert.equal(tracker.rankFromName('dog'), 'unknown', 'nama pendek tidak ditebak');
   });
 
@@ -71,6 +74,12 @@ describe('petTracker parse', () => {
     const finds = tracker.parseFoundList(':bee: <a:dgorilla:123> :bug:');
     assert.deepEqual(finds.map(f => f.petName), ['Bee', 'Gorilla', 'Bug']);
     assert.deepEqual(finds.map(f => f.rank), ['common', 'distorted', 'common']);
+  });
+
+  it('membaca gem pet (gpanda) dan melewati item gem', () => {
+    const finds = tracker.parseFoundList(':bee: <a:gpanda:1> <a:fgem1:2>');
+    assert.deepEqual(finds.map(f => f.petName), ['Bee', 'Panda']);
+    assert.deepEqual(finds.map(f => f.rank), ['common', 'gem']);
   });
 
   it('mengambil username dari header hunt', () => {

@@ -27,6 +27,7 @@ const RANK_PREFIXES = [
   ['rare', 'rare'], ['r', 'rare'],
   ['uncommon', 'uncommon'], ['u', 'uncommon'],
   ['common', 'common'], ['c', 'common'],
+  ['gem', 'gem'], ['g', 'gem'],
 ];
 
 // Perintah hunt user yang belum menghasilkan pesan hasil, per guild:channel.
@@ -81,6 +82,11 @@ function findPrefix(name) {
     if (!lower.startsWith(prefix) || lower.length <= prefix.length) continue;
     // Hindari salah tebak untuk nama pendek seperti "dog" (d + "og").
     if (prefix.length === 1 && lower.length - prefix.length < 3) continue;
+    // Prefiks "g"/"gem" hanya berlaku bila sisanya memang spesies gem (gpanda).
+    if (rank === 'gem') {
+      const info = speciesInfo(lower.slice(prefix.length));
+      if (!info || info.rank !== 'gem') continue;
+    }
     return { prefix, rank };
   }
   return null;
@@ -102,6 +108,8 @@ function parseFoundList(listText) {
   let match;
   while ((match = re.exec(String(listText || '')))) {
     if (match[1] && match[2]) {
+      // Lewati emoji gem (fgem1, lgem2, cgem3, gem) — itu item, bukan pet.
+      if (/^(?:[curemlf]gem\d*|gem)$/i.test(match[1])) continue;
       finds.push({ slot: finds.length, petKey: match[2], petName: stripPrefix(match[1]), emoji: match[0], rank: rankFromName(match[1]) });
     } else if (match[3]) {
       const shortcode = match[3].toLowerCase();
