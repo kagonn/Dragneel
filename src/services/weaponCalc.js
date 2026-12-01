@@ -1,17 +1,21 @@
 // Kalkulator kualitas senjata Lucy. Kartu weapon dikirim Lucy sebagai pesan
-// Components V2 (type 10). Bot membalas dengan ringkasan (tier, senjata,
-// blueprint) + tombol "📊 Detail"; detail baru muncul saat tombol diklik.
+// Components V2 (type 10). Bot mengirim pesan ringkasan (tier, senjata,
+// blueprint) + tombol "📊 Detail"; saat tombol diklik, pesan itu diganti
+// dengan informasi senjata (bukan ephemeral, bukan reply).
 //
 // Kualitas tiap slot dibaca dari nilai efek yang tertulis di kartu lalu
 // dibalik memakai rentang di `owoBattle.json` / `owoPassives.json`:
 //   quality = (nilai - min) / (max - min) * 100
 // "Kualitas: X%" di kartu adalah rata-rata seluruh slot (senjata + pasif).
 const {
-  ContainerBuilder, TextDisplayBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags,
+  ContainerBuilder, TextDisplayBuilder, SectionBuilder, ThumbnailBuilder,
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags,
 } = require('discord.js');
 const owo = require('../data/owoBattle');
 const passiveData = require('../data/owoPassives');
 const battleEmoji = require('./battleEmoji');
+const dexStore = require('../utils/animalDexStorage');
+const animalDex = require('./animalDex');
 
 const LUCY_BOT_ID = process.env.LUCY_BOT_ID || '1438615298012872817';
 const DETAIL_PREFIX = 'weapon_detail:';
@@ -20,7 +24,7 @@ const ACCENT = 0x3498db; // garis container biru
 // Ambang rank sama dengan battleEmoji: common → fabled.
 const RANK_THRESHOLDS = [0.2, 0.2, 0.2, 0.2, 0.14, 0.05, 0.01];
 
-// Cegah balasan ganda saat kartu yang sama dibuat lalu diperbarui Lucy.
+// Cegah kiriman ganda saat kartu yang sama dibuat lalu diperbarui Lucy.
 const responded = new Map();
 const RESPOND_TTL = 30 * 60 * 1000;
 
@@ -44,6 +48,28 @@ function componentTexts(components = []) {
     if (Array.isArray(component.components)) out.push(...componentTexts(component.components));
   }
   return out;
+}
+
+// Cari URL gambar senjata (thumbnail/accessory type 11 atau media gallery).
+function componentImageUrl(components = []) {
+  for (const raw of components || []) {
+    const component = raw?.data && raw.data.type ? raw.data : raw;
+    if (!component || typeof component !== 'object') continue;
+    if (component.type === 11 && component.media?.url) return component.media.url;
+    if (component.accessory?.media?.url) return component.accessory.media.url;
+    if (component.type === 12 && Array.isArray(component.items)) {
+      for (const item of component.items) if (item?.media?.url) return item.media.url;
+    }
+    if (Array.isArray(component.components)) {
+      const found = componentImageUrl(component.components);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+function emojiTokens(text) {
+  return [...String(text || '').matchAll(/<a?:\w+:\d+>/g)].map(match => match[0]);
 }
 
 function percentages(text) {
@@ -75,8 +101,8 @@ function aliasOf(entry) {
 function slotLines(text) {
   const out = [];
   for (const line of String(text || '').split(/\r?\n/)) {
-    const match = /^<a?:\w+:\d+>\s*\*\*(.+?)\*\*\s*-\s*(.+)$/.exec(line.trim());
-    if (match) out.push({ name: match[1].trim(), desc: match[2].trim() });
+    const match = /^(<a?:\w+:\d+>)\s*\*\*(.+?)\*\*\s*-\s*(.+)$/.exec(line.trim());
+    if (match) out.push({ emoji: match[1], name: match[2].trim(), desc: match[3].trim() });
   }
   return out;
 }
@@ -104,6 +130,8 @@ function parseWeaponCard(message) {
     wp: number((/\*\*Biaya WP:\*\*\s*([\d.,]+)/.exec(text) || [])[1]),
     descPcts: percentages(descLine),
     lines: slotLines(text),
+    image: componentImageUrl(data.components || []),
+    tokens: [...new Set(emojiTokens(text))],
   };
 }
 
@@ -136,7 +164,7 @@ function calculate(card) {
     const quality = invertQuality(value, range);
     if (quality == null) result.warnings.push('Stat senjata tidak terbaca dari kartu; memakai kualitas rata-rata.');
     return {
-      label: (def.ability?.stat || owo.statOrder?.[i + 1] || 'stat').toUpperCase(),
+      statKey: def.ability?.stat || owo.statOrder?.[i + 1] || 'att',
       value,
       range,
       quality: quality ?? fallback,
@@ -150,8 +178,8 @@ function calculate(card) {
     const values = line ? percentages(line.desc) : [];
     result.buffSlots.push({
       def: bdef,
+      emoji: line?.emoji || null,
       slots: (bdef.qualityList || []).map((range, i) => ({
-        label: bdef.name,
         value: values[i] ?? null,
         range,
         quality: invertQuality(values[i], range) ?? fallback,
@@ -160,7 +188,6 @@ function calculate(card) {
   }
 
   result.mana = {
-    label: 'WP',
     value: card.wp,
     range: def.manaRange,
     quality: def.manaRange ? (invertQuality(card.wp, def.manaRange) ?? fallback) : null,
@@ -173,7 +200,6 @@ function calculate(card) {
     result.passiveSlots.push({
       def: pdef,
       slots: (pdef.qualityList || []).map((range, i) => ({
-        label: pdef.name,
         value: values[i] ?? null,
         range,
         quality: invertQuality(values[i], range) ?? fallback,
@@ -271,38 +297,67 @@ function rankChances(fixedSum, fixedCount, rerollCount) {
   return chances;
 }
 
+// Emoji rank memakai quality bulat, sama seperti angka yang ditampilkan Lucy.
+function rankEmoji(quality) {
+  return battleEmoji.rankEmoji(Math.round(quality));
+}
+
+function weaponEmoji(id, quality) {
+  return battleEmoji.weaponEmoji(id, Math.round(quality));
+}
+
+function passiveEmoji(id, quality) {
+  return battleEmoji.passiveEmoji(id, Math.round(quality));
+}
+
+// Token emoji dari kartu (mis. buff Poison) dipakai bila sudah di-mirror.
+function resolveToken(token, fallback) {
+  const match = /^<a?:(\w+):(\d+)>$/.exec(token || '');
+  if (!match) return fallback;
+  const id = match[2];
+  const mapped = dexStore.getEmojiToken(id);
+  if (mapped && animalDex.tokenIsLive(mapped)) return mapped;
+  return animalDex.isRenderableToken(id) ? token : fallback;
+}
+
 function pct(value) {
-  return String(Math.round(Number(value) * 100) / 100);
+  return String(Math.round(Number(value)));
 }
 
 function rangeText(range) {
   return Array.isArray(range) ? `${range[0]}-${range[1]}` : '-';
 }
 
-function slotLine(slot) {
-  const value = slot.value == null ? '?' : pct(slot.value);
-  return `${slot.label} **${value}** (Range: ${rangeText(slot.range)} — ${battleEmoji.rankEmoji(slot.quality)} ${pct(slot.quality)}%)`;
+function slotLine(label, slot) {
+  const value = slot.value == null ? '?' : String(Math.round(Number(slot.value) * 100) / 100);
+  return `${label} **${value}** (Range: ${rangeText(slot.range)} — ${rankEmoji(slot.quality)} ${pct(slot.quality)}%)`;
 }
 
-// Baris ringkasan persis seperti bot neon: tier emoji + max% + senjata + blueprint.
+// Ringkasan persis seperti bot neon: tier emoji + max% + senjata + blueprint.
 function summaryText(calc) {
   if (!calc.def) return `⚠️ Senjata **${calc.card.name}** belum ada di data battle.`;
-  return `${battleEmoji.rankEmoji(calc.maxQuality)} **${pct(calc.maxQuality)}%** max｜`
-    + `${battleEmoji.weaponEmoji(calc.def.id, calc.average)} \`${calc.blueprint}\``;
+  return `${rankEmoji(calc.maxQuality)} **${pct(calc.maxQuality)}%** max｜`
+    + `${weaponEmoji(calc.def.id, calc.average)} \`${calc.blueprint}\``;
 }
 
 function breakdownLines(calc) {
-  return [
-    ...calc.weaponSlots.map(slotLine),
-    ...calc.buffSlots.flatMap(buff => buff.slots.map(slotLine)),
-    ...(calc.mana && calc.mana.quality != null ? [slotLine(calc.mana)] : []),
-    ...calc.passiveSlots.flatMap(passive => passive.slots.map(slotLine)),
-  ];
+  const lines = calc.weaponSlots.map(slot => slotLine(battleEmoji.statIcon(slot.statKey), slot));
+  for (const buff of calc.buffSlots) {
+    const label = resolveToken(buff.emoji, '✨');
+    lines.push(...buff.slots.map(slot => slotLine(label, slot)));
+  }
+  if (calc.mana && calc.mana.quality != null) lines.push(slotLine(battleEmoji.statIcon('wp'), calc.mana));
+  for (const passive of calc.passiveSlots) {
+    const avg = mean(passive.slots.map(slot => slot.quality));
+    const label = passiveEmoji(passive.def.id, avg);
+    lines.push(...passive.slots.map(slot => slotLine(label, slot)));
+  }
+  return lines;
 }
 
 function detailSections(calc) {
   const { card } = calc;
-  const header = [`## ${card.name}${card.code ? ` (\`${card.code}\`)` : ''}`, `**Kualitas:** ${battleEmoji.rankEmoji(calc.average)} ${pct(calc.average)}%`];
+  const header = [`## ${card.name}${card.code ? ` (\`${card.code}\`)` : ''}`, `**Kualitas:** ${rankEmoji(calc.average)} ${pct(calc.average)}%`];
   if (card.sell != null) header.push(`**Nilai Jual:** ${card.sell}`);
   const sections = [header.join('\n')];
 
@@ -319,7 +374,7 @@ function detailSections(calc) {
     if (calc.rerollChances.length) {
       sections.push([
         '### Passive reroll chances',
-        ...calc.rerollChances.map(row => `${battleEmoji.rankEmoji(boundsMid(row.name))} ${row.name}: **${pct(row.chance * 100)}%**`),
+        ...calc.rerollChances.map(row => `${rankEmoji(boundsMid(row.name))} ${row.name}: **${pct(row.chance * 100)}%**`),
       ].join('\n'));
     }
   }
@@ -350,7 +405,19 @@ function buildSummaryContainer(calc, cardId) {
 
 function buildDetailContainer(calc) {
   const container = new ContainerBuilder().setAccentColor(ACCENT);
-  for (const section of detailSections(calc)) {
+  const sections = detailSections(calc);
+  const [header, ...rest] = sections;
+  const image = calc.card.image;
+  if (image) {
+    container.addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(header))
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(image)),
+    );
+  } else {
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(header));
+  }
+  for (const section of rest) {
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent(section));
   }
   return container;
@@ -362,7 +429,7 @@ function pruneResponded(now) {
   }
 }
 
-// Balas kartu weapon dengan ringkasan + tombol Detail (sekali per pesan).
+// Kirim ringkasan + tombol Detail (sekali per pesan, bukan reply).
 async function autoRespond(message) {
   if (!message || message.author?.id !== LUCY_BOT_ID) return false;
   const card = parseWeaponCard(message);
@@ -373,10 +440,12 @@ async function autoRespond(message) {
   if (responded.has(cardId)) return false;
   responded.set(cardId, now);
   try {
-    await message.reply({
+    // Mirror emoji dari kartu (mis. buff) agar label bisa tampil sebagai emoji.
+    if (card.tokens.length) await animalDex.mirrorEmojiTokens(card.tokens).catch(() => {});
+    await message.channel.send({
       components: [buildSummaryContainer(calculate(card), cardId)],
       flags: MessageFlags.IsComponentsV2,
-      allowedMentions: { repliedUser: false, parse: [] },
+      allowedMentions: { parse: [] },
     });
     return true;
   } catch (error) {
@@ -389,7 +458,7 @@ function isDetailButton(customId) {
   return typeof customId === 'string' && customId.startsWith(DETAIL_PREFIX);
 }
 
-// Klik "📊 Detail": ambil ulang kartu sumber lalu tampilkan rincian.
+// Klik "📊 Detail": ganti pesan ringkasan dengan informasi senjata.
 async function handleButton(interaction) {
   if (!isDetailButton(interaction?.customId)) return false;
   const cardId = interaction.customId.slice(DETAIL_PREFIX.length);
@@ -399,13 +468,12 @@ async function handleButton(interaction) {
     card = parseWeaponCard(source);
   } catch { /* pesan sumber hilang */ }
   if (!card) {
-    await interaction.reply({ content: 'Kartu weapon tidak ditemukan lagi.', flags: MessageFlags.Ephemeral });
+    const error = new ContainerBuilder().setAccentColor(ACCENT)
+      .addTextDisplayComponents(new TextDisplayBuilder().setContent('Kartu weapon tidak ditemukan lagi.'));
+    await interaction.update({ components: [error] });
     return true;
   }
-  await interaction.reply({
-    components: [buildDetailContainer(calculate(card))],
-    flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-  });
+  await interaction.update({ components: [buildDetailContainer(calculate(card))] });
   return true;
 }
 
