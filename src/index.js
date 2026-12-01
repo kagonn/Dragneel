@@ -35,6 +35,7 @@ const autoDelete = require('./services/autoDelete');
 const crateReact = require('./services/crateReact');
 const petTracker = require('./services/petTracker');
 const petTrack = require('./commands/petTrack');
+const rpc = require('./services/rpc');
 
 logBuffer.install();
 if (!process.env.DISCORD_TOKEN || !process.env.LUCY_BOT_ID) {
@@ -103,6 +104,7 @@ async function handlePrefixMessage(message) {
 }
 client.once(Events.ClientReady, async c => {
   console.log('Logged in as ' + c.user.tag);
+  rpc.startRpc(client);
   await tracker.restoreSchedules();
   syncAnimalDexEmojis();
   questHelper.restore(c).catch(e => console.error('[QuestHelper] restore:', e));
