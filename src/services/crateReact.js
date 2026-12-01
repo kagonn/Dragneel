@@ -66,7 +66,9 @@ function messageText(message) {
 function highestRank(message) {
   if ((message?.author?.id || message?.authorId) !== LUCY_BOT_ID) return null;
   const text = messageText(message);
-  if (!/crate|menemukan/i.test(text)) return null;
+  // Pesan crate selalu menyebut "Crate". "menemukan" saja juga muncul di pesan
+  // hunt biasa, jadi butuh keduanya agar hunt tidak dianggap crate.
+  if (!/crate/i.test(text) || !/menemukan/i.test(text)) return null;
   let highest = -1;
   for (const match of text.matchAll(/<a?:\w+:(\d+)>/g)) {
     const rank = rankById.get(match[1]);
