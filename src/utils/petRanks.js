@@ -1,4 +1,6 @@
-// Pemetaan rank pet: huruf/nama → kanonik, dan emoji per rank.
+// Pemetaan rank pet: huruf/nama → kanonik, dan emoji rank asli.
+const battleEmoji = require('../services/battleEmoji');
+
 const RANK_ALIASES = {
   c: 'common', common: 'common',
   u: 'uncommon', uncommon: 'uncommon',
@@ -15,7 +17,11 @@ const RANK_ALIASES = {
   n: 'normal', normal: 'normal',
 };
 
-// Emoji per rank; dipakai di tampilan supaya tidak memakai label teks.
+// Quality wakil untuk rank standar, agar battleEmoji.rankEmoji() memilih emoji
+// rank asli (custom) yang sudah di-mirror dari Lucy.
+const RANK_QUALITY = { common: 10, uncommon: 30, rare: 50, epic: 70, mythic: 87, legendary: 96.5, fabled: 99.5 };
+
+// Fallback unicode HANYA dipakai bila emoji rank asli tidak tersedia.
 const RANK_EMOJI = {
   normal: '🐾', common: '⚪', uncommon: '🟢', rare: '🔵', epic: '🟣',
   mythic: '🟠', legendary: '🟡', fabled: '🔴', special: '⭐', hidden: '👻',
@@ -32,8 +38,15 @@ function normalizeRanks(inputs) {
   return out;
 }
 
-function rankEmojis(ranks) {
-  return (ranks || []).map(rank => RANK_EMOJI[rank] || rank).join(' ');
+// Emoji rank asli: standar lewat battleEmoji (custom), khusus lewat token yang
+// tersimpan dari pesan catch (`specialTokens`), fallback unicode.
+function rankEmoji(rank, specialTokens = {}) {
+  if (RANK_QUALITY[rank] != null) return battleEmoji.rankEmoji(RANK_QUALITY[rank]);
+  return specialTokens[rank] || RANK_EMOJI[rank] || rank;
 }
 
-module.exports = { RANK_ALIASES, RANK_EMOJI, normalizeRanks, rankEmojis };
+function rankEmojis(ranks, specialTokens = {}) {
+  return (ranks || []).map(rank => rankEmoji(rank, specialTokens)).join(' ');
+}
+
+module.exports = { RANK_ALIASES, RANK_EMOJI, RANK_QUALITY, normalizeRanks, rankEmoji, rankEmojis };
