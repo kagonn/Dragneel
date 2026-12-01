@@ -146,3 +146,32 @@ describe('tampilan ringkasan dan detail', () => {
     assert.ok(!detail.components.some(c => c.type === 1), 'tanpa action row');
   });
 });
+
+const GAXE = [
+  '## Glacial Axe milik nnneozen',
+  '**Nama:** Glacial Axe',
+  '**Pemilik:** @nnneozen',
+  '**ID:** `3KIF`',
+  '**Tipe:** `BOSS`',
+  '**Nilai Jual:** 250',
+  '**Kualitas:** <:uncommon:1521986825307029614> 28%',
+  '**Kerusakan:** `WORN`',
+  '**Biaya WP:** 246 <:wp:1523723591194120354>',
+  '**Deskripsi:** Berikan **46.6%** dari <:att:1541928417069375498>STR kamu kepada lawan secara acak dan berikan **Freeze** selama 2 giliran',
+  '',
+  '<:freeze:1541832584869314692> **Freeze** - Membekukan musuh. Musuh tersebut tidak dapat menyerang pada giliran berikutnya.',
+  '',
+  '<:usac:1541919898576617472> **Sacrifice** - Saat hewan ini mati, sembuhkan rekan satu tim sebesar **31.25%** dari <:hp:1541928276165922906>HP maksimalnya dan pulihkan **24%** dari <:wp:1523723591194120354>WP maksimalnya',
+  '<:ufarmor:1550617437656055919> **Frost Armor** - Saat kamu menerima damage, berikan **12.5** <:frostbite:1550622145309311059>Frostbite kepada penyerang. Saat mencapai 100 stack, berikan 1 stack <:freeze:1541832584869314692>Freeze kepada target.',
+].join('\n');
+
+describe('efek pasif tanpa tanda persen', () => {
+  it('Frost Armor membaca 12.5 dan quality 25%, total 28%', () => {
+    const result = calc.calculate(calc.parseWeaponCard(weaponMessage(GAXE)));
+    const frarm = result.passiveSlots.find(p => p.def.name === 'Frost Armor');
+    assert.equal(frarm.slots[0].value, 12.5);
+    assert.equal(frarm.slots[0].quality, 25);
+    assert.equal(result.blueprint, 'gaxe 33,14 sac 25,45 frarm 25');
+    assert.equal(Math.round(result.average), 28);
+  });
+});

@@ -83,6 +83,25 @@ function percentages(text) {
   return values;
 }
 
+// Nilai efek di kartu Lucy ditulis **bold**, kadang tanpa tanda % (mis.
+// Frost Armor `**12.5**`). Ambil angka pertama dari tiap segmen bold; kalau
+// tidak ada bold, jatuh ke angka ber-persen.
+function boldNumbers(text) {
+  const values = [];
+  const re = /\*\*(.+?)\*\*/g;
+  let match;
+  while ((match = re.exec(String(text || '')))) {
+    const num = /(-?\d+(?:[.,]\d+)?)/.exec(match[1]);
+    if (num) values.push(Number(num[1].replace(',', '.')));
+  }
+  return values;
+}
+
+function effectValues(text) {
+  const bold = boldNumbers(text);
+  return bold.length ? bold : percentages(text);
+}
+
 function number(text) {
   const match = /(\d+(?:[.,]\d+)?)/.exec(String(text || ''));
   return match ? Number(match[1].replace(',', '.')) : null;
@@ -131,7 +150,7 @@ function parseWeaponCard(message) {
     quality: number((/\*\*Kualitas:\*\*[^\n]*?([\d.,]+)\s*%/.exec(text) || [])[1]),
     wear: ((/\*\*Kerusakan:\*\*\s*`([^`]+)`/.exec(text) || [])[1] || '').trim(),
     wp: number((/\*\*Biaya WP:\*\*\s*([\d.,]+)/.exec(text) || [])[1]),
-    descPcts: percentages(descLine),
+    descPcts: effectValues(descLine),
     lines: slotLines(text),
     image: componentImageUrl(data.components || []),
     tokens: [...new Set(emojiTokens(text))],
@@ -178,7 +197,7 @@ function calculate(card) {
     const bdef = owo.buffById(id);
     if (!bdef) continue;
     const line = card.lines.find(item => item.name.toLowerCase() === bdef.name.toLowerCase());
-    const values = line ? percentages(line.desc) : [];
+    const values = line ? effectValues(line.desc) : [];
     result.buffSlots.push({
       def: bdef,
       emoji: line?.emoji || null,
@@ -199,7 +218,7 @@ function calculate(card) {
   for (const line of card.lines) {
     const pdef = passiveData.get(line.name);
     if (!pdef) continue;
-    const values = percentages(line.desc);
+    const values = effectValues(line.desc);
     result.passiveSlots.push({
       def: pdef,
       slots: (pdef.qualityList || []).map((range, i) => ({
