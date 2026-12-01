@@ -11,6 +11,9 @@ function helpText(prefix) {
     `\`${prefix} autodelete channel add|remove <#ch>\` — tambah/hapus channel`,
     `\`${prefix} autodelete channel clear\` — kosongkan channel`,
     `\`${prefix} autodelete from all|bot|user\` — filter sumber`,
+    `\`${prefix} autodelete bot include|exclude <@bot|ID>\` — whitelist/blacklist bot`,
+    `\`${prefix} autodelete bot add|remove <@bot|ID>\` — ubah daftar bot`,
+    `\`${prefix} autodelete bot off|clear\` — matikan/kosongkan filter bot`,
     `\`${prefix} autodelete match contains|exact|regex\` — cara cocok isi`,
     `\`${prefix} autodelete filter <kata1, kata2>\` — kata kunci isi (kosong = semua)`,
     `\`${prefix} autodelete filter clear\` — hapus filter`,
@@ -24,6 +27,15 @@ function parseChannelIds(args) {
   const ids = [];
   for (const arg of args || []) {
     const match = /^<#(\d{17,20})>$/.exec(arg) || /^(\d{17,20})$/.exec(arg);
+    if (match) ids.push(match[1]);
+  }
+  return ids;
+}
+
+function parseBotIds(args) {
+  const ids = [];
+  for (const arg of args || []) {
+    const match = /^<@!?(\d{17,20})>$/.exec(arg) || /^(\d{17,20})$/.exec(arg);
     if (match) ids.push(match[1]);
   }
   return ids;
@@ -84,6 +96,29 @@ async function handleAutoDeleteCommand(message, args, prefix, deps = {}) {
     return reply('✅ Filter sumber diperbarui.', updateConfig(message.guildId, { from: value }));
   }
 
+  if (['bot', 'bots'].includes(sub)) {
+    const action = (rest[0] || '').toLowerCase();
+    const current = getGuildSettings(message.guildId).autoDelete;
+    if (['off', 'nonaktif', 'disable'].includes(action)) {
+      return reply('✅ Filter bot dimatikan.', updateConfig(message.guildId, { botMode: 'off' }));
+    }
+    if (['clear', 'reset', 'kosong'].includes(action)) {
+      return reply('🗑️ Filter bot dikosongkan.', updateConfig(message.guildId, { botMode: 'off', botIds: [] }));
+    }
+    if (['include', 'exclude', 'add', 'tambah', 'remove', 'hapus', 'set'].includes(action)) {
+      const ids = parseBotIds(rest.slice(1));
+      if (!ids.length) return send(message, `Format: \`${prefix} autodelete bot include|exclude|add|remove <@bot|ID> [lagi...]\``);
+      let botMode = autoDelete.normalizeBotMode(current.botMode);
+      let botIds;
+      if (['include', 'exclude'].includes(action)) { botMode = action; botIds = [...new Set(ids)]; }
+      else if (['add', 'tambah'].includes(action)) botIds = [...new Set([...(current.botIds || []), ...ids])];
+      else if (['remove', 'hapus'].includes(action)) botIds = (current.botIds || []).filter(id => !ids.includes(id));
+      else botIds = [...new Set(ids)];
+      return reply('✅ Filter bot diperbarui.', updateConfig(message.guildId, { botMode, botIds }));
+    }
+    return send(message, `Format: \`${prefix} autodelete bot off|clear|include <@bot>|exclude <@bot>|add <@bot>|remove <@bot>\``);
+  }
+
   if (['match', 'cocok'].includes(sub)) {
     const value = (rest[0] || '').toLowerCase();
     if (!autoDelete.MATCHES.includes(value)) return send(message, `Format: \`${prefix} autodelete match contains|exact|regex\``);
@@ -120,4 +155,4 @@ async function handleAutoDeleteCommand(message, args, prefix, deps = {}) {
   return send(message, helpText(prefix));
 }
 
-module.exports = { handleAutoDeleteCommand, helpText, parseChannelIds };
+module.exports = { handleAutoDeleteCommand, helpText, parseChannelIds, parseBotIds };
