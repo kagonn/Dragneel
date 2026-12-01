@@ -1,6 +1,7 @@
 const { EmbedBuilder } = require('discord.js');
 const store = require('../utils/animalDexStorage');
 const { DEFAULT_PREFIX } = require('../utils/storage');
+const { rankToken } = require('../utils/rankTokens');
 
 // Pemetaan emoji statistik/role/weapon berdasarkan nama shortcode Discord,
 // bukan ID, supaya tahan terhadap perubahan aset Lucy.
@@ -349,17 +350,18 @@ function captureMessage(message) {
 }
 
 function formatAnimalEmbed(animal, emojiMap) {
-  const statLine = Object.keys(STAT_LABELS)
+  const statParts = Object.keys(STAT_LABELS)
     .filter(key => animal.stats?.[key] != null)
-    .map(key => applyEmojiMap(animal.statTokens?.[key] || STAT_ICONS[key], emojiMap) + ' `' + animal.stats[key] + '`')
-    .join(' ');
+    .map(key => applyEmojiMap(animal.statTokens?.[key] || STAT_ICONS[key], emojiMap) + ' `' + animal.stats[key] + '`');
+  // Urutan: hp att pr / wp mag mr
+  const statLine = [statParts.slice(0, 3).join(' '), statParts.slice(3, 6).join(' ')]
+    .filter(Boolean)
+    .join('\n');
   const embed = new EmbedBuilder().setColor(0x9B59B6).setTitle(clip('🐾 ' + animal.name, LIMITS.title));
   if (animal.imageUrl) embed.setThumbnail(animal.imageUrl);
   const fields = [];
-  if (animal.quantity) fields.push({ name: 'Jumlah', value: clip(animal.quantity, LIMITS.field), inline: true });
-  if (animal.rank) fields.push({ name: 'Rank', value: clip(animal.rank, LIMITS.field), inline: true });
+  if (animal.rank) fields.push({ name: 'Rank', value: clip(rankToken(animal.rank) || animal.rank, LIMITS.field), inline: true });
   if (animal.alias) fields.push({ name: 'Alias', value: clip(animal.alias, LIMITS.field), inline: false });
-  if (animal.role) fields.push({ name: 'Role', value: clip(animal.role, LIMITS.field), inline: false });
   if (statLine) fields.push({ name: 'Statistik', value: clip(statLine, LIMITS.field), inline: false });
   const total = totalStats(animal);
   if (total != null) fields.push({ name: 'Total Stat', value: String(total), inline: true });
@@ -370,7 +372,10 @@ function formatAnimalEmbed(animal, emojiMap) {
 // Hasil daftar untuk query yang cocok banyak hewan. Query tanpa hasil tidak
 // dilaporkan di sini — user hanya perlu melihat hewan yang memang ada di dex.
 function formatListEmbed(query, animals) {
-  const rows = animals.slice(0, 20).map((a, i) => (i + 1) + '. **' + a.name + '**' + (a.rank ? ' — ' + a.rank : ''));
+  const rows = animals.slice(0, 20).map((a, i) => {
+    const token = rankToken(a.rank);
+    return (i + 1) + '. **' + a.name + '**' + (token ? ' ' + token : (a.rank ? ' — ' + a.rank : ''));
+  });
   const desc = rows.length ? fitRows('', rows, LIMITS.description) : '';
   return new EmbedBuilder().setColor(0x9B59B6)
     .setTitle(clip(query ? '🔎 Hasil Dex: ' + query : '📖 Animal Dex', LIMITS.title))

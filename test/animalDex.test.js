@@ -187,10 +187,19 @@ describe('dex prefix command', () => {
     assert.strictEqual(detail.embeds[0].data.title, '🐾 lawliet');
     // Field yang diminta dihapus tidak muncul di kartu dex.
     const names = detail.embeds[0].data.fields.map(f => f.name);
-    for (const removed of ['Nickname', 'Points', 'Sell', 'Sacrifice', 'Rekomendasi Weapon', 'Kelangkaan']) {
+    for (const removed of ['Nickname', 'Points', 'Sell', 'Sacrifice', 'Rekomendasi Weapon', 'Kelangkaan', 'Jumlah', 'Role']) {
       assert.ok(!names.includes(removed), removed + ' tidak ditampilkan');
     }
-    assert.deepStrictEqual(names, ['Jumlah', 'Rank', 'Alias', 'Role', 'Statistik', 'Total Stat']);
+    assert.deepStrictEqual(names, ['Rank', 'Alias', 'Statistik', 'Total Stat']);
+    assert.strictEqual(
+      detail.embeds[0].data.fields.find(f => f.name === 'Rank').value,
+      '<a:cpatreon:1541932219772313661>',
+      'rank memakai emoji token',
+    );
+    assert.ok(
+      detail.embeds[0].data.fields.find(f => f.name === 'Statistik').value.includes('\n'),
+      'statistik dua baris (hp att pr / wp mag mr)',
+    );
     // Total Stat = jumlah hp..mr (2+0+1+3+14+2).
     const total = detail.embeds[0].data.fields.find(f => f.name === 'Total Stat');
     assert.strictEqual(total.value, '22');
