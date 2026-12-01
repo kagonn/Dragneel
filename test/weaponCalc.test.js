@@ -85,12 +85,12 @@ describe('tampilan ringkasan dan detail', () => {
     assert.match(summary, /`pdagger gslay 97`/);
   });
 
-  it('detail membuang kepemilikan, WP, reroll, kerusakan dan membulatkan kualitas', () => {
+  it('detail membuang kepemilikan, WP, reroll, kerusakan, dan Quality ranges', () => {
     const result = calc.calculate(calc.parseWeaponCard(weaponMessage()));
     const text = calc.detailSections(result).join('\n');
     assert.match(text, /Kualitas/);
     assert.match(text, /Nilai Jual/);
-    assert.match(text, /Quality ranges/);
+    assert.doesNotMatch(text, /Quality ranges/);
     assert.match(text, /Breakdown/);
     assert.match(text, /Passive reroll chances/);
     assert.match(text, /99%/);
@@ -99,6 +99,12 @@ describe('tampilan ringkasan dan detail', () => {
     assert.doesNotMatch(text, /Biaya WP/);
     assert.doesNotMatch(text, /Kerusakan/);
     assert.doesNotMatch(text, /Reroll: 7/);
+  });
+
+  it('detail punya footer blueprint dalam inline code', () => {
+    const result = calc.calculate(calc.parseWeaponCard(weaponMessage()));
+    const sections = calc.detailSections(result);
+    assert.equal(sections[sections.length - 1], '-# `pdagger gslay 97`');
   });
 
   it('label stat memakai emoji, bukan teks', () => {
