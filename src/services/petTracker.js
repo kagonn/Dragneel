@@ -6,7 +6,7 @@ const { EmbedBuilder } = require('discord.js');
 const { getGuildSettings } = require('../utils/storage');
 const trigger = require('../utils/lucyTrigger');
 const storage = require('../utils/petTrackerStorage');
-const { RANK_EMOJI, normalizeRanks } = require('../utils/petRanks');
+const { normalizeRanks, rankEmoji } = require('../utils/petRanks');
 const animalDex = require('./animalDex');
 const dexStore = require('../utils/animalDexStorage');
 
@@ -131,7 +131,15 @@ function parseCatch(message) {
   if (!emojis.length) return null;
   // Bila ada rank emoji + pet emoji, pet adalah emoji terakhir.
   const pet = emojis[emojis.length - 1];
-  return { slot: 0, petKey: pet[2], petName: pet[1], emoji: pet[0], rank };
+  const rankEmojiToken = emojis.length >= 2 ? emojis[0][0] : null;
+  return { slot: 0, petKey: pet[2], petName: pet[1], emoji: pet[0], rank, rankEmoji: rankEmojiToken };
+}
+
+// Token hasil mirror bila ada; selain itu pakai token asli.
+function resolveToken(token) {
+  const id = /:(\d+)>/.exec(token || '')?.[1];
+  if (!id) return token;
+  try { return dexStore.getEmojiToken(id) || token; } catch { return token; }
 }
 
 function usernameFrom(text) {
@@ -195,6 +203,12 @@ async function handleMessage(message) {
   const caught = parseCatch(message);
   const finds = caught ? [caught] : parseFinds(message);
   if (!finds || !finds.length) return false;
+  if (caught) {
+    const tokens = [caught.emoji, caught.rankEmoji].filter(Boolean);
+    await animalDex.mirrorEmojiTokens(tokens).catch(() => {});
+    caught.emoji = resolveToken(caught.emoji);
+    if (caught.rankEmoji) caught.rankEmoji = resolveToken(caught.rankEmoji);
+  }
   const entry = await attributeEntry(message);
   pendingHunts.delete(pendingKey(message.guildId, message.channelId));
   if (!entry) {
@@ -230,10 +244,10 @@ function lookupAnimal(name) {
 async function notifyCatch(message, entry, find) {
   const settings = getGuildSettings(message.guildId);
   const prefix = settings.prefix || 'd';
-  const rankEmoji = RANK_EMOJI[find.rank] || '';
+  const rankToken = find.rankEmoji || rankEmoji(find.rank);
   const embed = new EmbedBuilder()
     .setAuthor({ name: `${entry.name || 'User'}, you found a ${find.rank}!` })
-    .setTitle(`${rankEmoji} ${find.emoji} **${find.petName}**`.trim())
+    .setTitle(`${rankToken} ${find.emoji} **${find.petName}**`.trim())
     .setColor(0x51b6e8)
     .setFooter({ text: `Use \`${prefix} pettrack list\` to see your catchlist.` });
   const animal = lookupAnimal(find.petName);

@@ -24,6 +24,7 @@ const SCHEMA = `
     pet_name TEXT NOT NULL,
     emoji TEXT NOT NULL,
     rank TEXT NOT NULL,
+    rank_emoji TEXT,
     found_at INTEGER NOT NULL,
     UNIQUE(message_id, slot)
   );
@@ -47,6 +48,11 @@ function getDb() {
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec('PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA);
+  // Migrasi untuk DB lama: tambah kolom rank_emoji bila belum ada.
+  const columns = db.prepare('PRAGMA table_info(pet_finds)').all();
+  if (!columns.some(column => column.name === 'rank_emoji')) {
+    db.exec('ALTER TABLE pet_finds ADD COLUMN rank_emoji TEXT');
+  }
   return db;
 }
 
@@ -57,8 +63,8 @@ function recordFinds({ userId, guildId, channelId, messageId, foundAt, finds }) 
   const database = getDb();
   const stmt = database.prepare(`
     INSERT OR IGNORE INTO pet_finds
-      (user_id, guild_id, channel_id, message_id, slot, pet_key, pet_name, emoji, rank, found_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (user_id, guild_id, channel_id, message_id, slot, pet_key, pet_name, emoji, rank, rank_emoji, found_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   let inserted = 0;
   database.exec('BEGIN');
@@ -68,7 +74,7 @@ function recordFinds({ userId, guildId, channelId, messageId, foundAt, finds }) 
       const result = stmt.run(
         userId, guildId || '', channelId || '', messageId, slot,
         find.petKey || '', find.petName || '', find.emoji || find.petName || '',
-        find.rank || 'normal', Number(foundAt) || Date.now(),
+        find.rank || 'normal', find.rankEmoji || null, Number(foundAt) || Date.now(),
       );
       inserted += Number(result.changes) || 0;
     });
@@ -128,6 +134,21 @@ function clearAll() {
   return Number(finds.changes) || 0;
 }
 
+// Emoji rank terakhir yang tersimpan per rank (untuk tampilan "Tracked ranks").
+function rankEmojiMap() {
+  const database = getDb();
+  const rows = database.prepare(`
+    SELECT f.rank, f.rank_emoji
+    FROM pet_finds f
+    JOIN (SELECT rank, MAX(id) AS max_id FROM pet_finds
+          WHERE rank_emoji IS NOT NULL AND rank_emoji != '' GROUP BY rank) m
+      ON f.id = m.max_id
+  `).all();
+  const map = {};
+  for (const row of rows) map[row.rank] = row.rank_emoji;
+  return map;
+}
+
 function getConfig(userId) {
   const database = getDb();
   const row = database.prepare('SELECT enabled, ranks FROM pet_tracker_config WHERE user_id = ?').get(userId);
@@ -149,4 +170,4 @@ function setConfig(userId, config = {}) {
   return { enabled: Boolean(enabled), ranks };
 }
 
-module.exports = { recordFinds, listFinds, countFinds, rankCounts, clearFinds, clearAll, getConfig, setConfig, getDb };
+module.exports = { recordFinds, listFinds, countFinds, rankCounts, rankEmojiMap, clearFinds, clearAll, getConfig, setConfig, getDb };

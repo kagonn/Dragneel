@@ -10,7 +10,7 @@ const PAGE_SIZE = 10;
 const WIB_OFFSET = 7 * 60 * 60 * 1000;
 const COLOR = 0x2b8fd9;
 
-const { RANK_ALIASES, RANK_EMOJI, normalizeRanks, rankEmojis } = require('../utils/petRanks');
+const { RANK_ALIASES, RANK_EMOJI, normalizeRanks, rankEmoji, rankEmojis } = require('../utils/petRanks');
 
 function helpText(prefix) {
   return [
@@ -29,8 +29,8 @@ function helpText(prefix) {
   ].join('\n');
 }
 
-function statusText(config) {
-  return `**Pet Tracker:** ${config.enabled ? 'aktif' : 'nonaktif'}\n**Tracked ranks:** ${rankEmojis(config.ranks) || '-'}`;
+function statusText(config, specialTokens = {}) {
+  return `**Pet Tracker:** ${config.enabled ? 'aktif' : 'nonaktif'}\n**Tracked ranks:** ${rankEmojis(config.ranks, specialTokens) || '-'}`;
 }
 
 function wibParts(ms) {
@@ -76,9 +76,9 @@ function parseFilters(args) {
   return filters;
 }
 
-function filterLabel(filters) {
+function filterLabel(filters, specialTokens = {}) {
   return [
-    filters.rank ? `rank=${RANK_EMOJI[filters.rank] || filters.rank}` : 'semua rank',
+    filters.rank ? `rank=${rankEmoji(filters.rank, specialTokens)}` : 'semua rank',
     filters.from != null ? `dari ${formatDate(filters.from)}` : 'awal',
     filters.to != null ? `sampai ${formatDate(filters.to)}` : 'sekarang',
   ].join(', ');
@@ -93,6 +93,7 @@ function buttonId(page, filters) {
 
 function buildView({ userId, displayName, avatar, filters, prefix }) {
   const config = storage.getConfig(userId);
+  const specialTokens = storage.rankEmojiMap();
   const query = { rank: filters.rank, from: filters.from, to: filters.to };
   const total = storage.countFinds(userId, query);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -103,7 +104,8 @@ function buildView({ userId, displayName, avatar, filters, prefix }) {
     ? rows.map((row, index) => {
       const n = offset + index + 1;
       const url = `https://discord.com/channels/${row.guild_id}/${row.channel_id}/${row.message_id}`;
-      return `**(${n})** ${row.emoji} — [link](${url}) on <t:${Math.floor(row.found_at / 1000)}:s>`;
+      const rankToken = row.rank_emoji || rankEmoji(row.rank, specialTokens);
+      return `**(${n})** ${row.emoji} ${rankToken} — [link](${url}) on <t:${Math.floor(row.found_at / 1000)}:s>`;
     }).join('\n')
     : '_Belum ada catch._';
   if (!config.enabled || !config.ranks.length) {
@@ -116,8 +118,8 @@ function buildView({ userId, displayName, avatar, filters, prefix }) {
     .addFields({
       name: 'Settings',
       value: [
-        `**Tracked ranks:** ${rankEmojis(config.ranks) || '-'}`,
-        `**Filters:** ${filterLabel(filters)}`,
+        `**Tracked ranks:** ${rankEmojis(config.ranks, specialTokens) || '-'}`,
+        `**Filters:** ${filterLabel(filters, specialTokens)}`,
         `**Total:** ${total} entri`,
       ].join('\n'),
     })
@@ -164,11 +166,11 @@ async function handlePetTrackCommand(message, args, prefix, deps = {}) {
     if (enabled && !config.ranks.length) {
       return send(message, { content: `⚠️ Belum ada rank di-track. Set dulu: \`${prefix} pettrack list add S M H\`` });
     }
-    return send(message, { content: statusText(storage.setConfig(userId, { enabled, ranks: config.ranks })) });
+    return send(message, { content: statusText(storage.setConfig(userId, { enabled, ranks: config.ranks }), storage.rankEmojiMap()) });
   }
 
   if (['status', 'info'].includes(sub)) {
-    return send(message, { content: statusText(storage.getConfig(userId)) });
+    return send(message, { content: statusText(storage.getConfig(userId), storage.rankEmojiMap()) });
   }
 
   if (['reset', 'hapus', 'clear'].includes(sub)) {
@@ -204,7 +206,7 @@ async function handlePetTrackCommand(message, args, prefix, deps = {}) {
         else ranks = ranks.filter(rank => !input.includes(rank));
       }
       const saved = storage.setConfig(userId, { enabled: ranks.length > 0, ranks });
-      return send(message, { content: statusText(saved) });
+      return send(message, { content: statusText(saved, storage.rankEmojiMap()) });
     }
     const { embed, components } = renderView(message, prefix, parseFilters(args.slice(1)));
     return send(message, { embeds: [embed], components });
