@@ -546,16 +546,16 @@
         "<:fsac:1541920040310411386>"
       ],
       "category": "onDeath",
-      "summary": "Saat mati, menyembuhkan rekan tim persen HP maks dan mengisi persen WP maks mereka.",
-      "sourceText": "When this animal dies, heal your teammates for **?%** of its Max HP and replenish for **?%** of its Max WP",
+      "summary": "Saat mati, menyembuhkan rekan tim 25-50% Max HP dan mengisi 15-35% Max WP.",
+      "sourceText": "Saat hewan ini mati, sembuhkan rekan satu tim sebesar **25-50%** dari HP maksimalnya dan pulihkan **15-35%** dari WP maksimalnya",
       "qualityList": [
         [
-          50,
-          75
+          25,
+          50
         ],
         [
-          50,
-          75
+          15,
+          35
         ]
       ],
       "hooks": [
