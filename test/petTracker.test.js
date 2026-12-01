@@ -30,9 +30,21 @@ describe('petTracker parse', () => {
     const finds = tracker.parseFinds(msg());
     assert.equal(finds.length, 20);
     assert.equal(finds[0].petName, 'Bee');
-    assert.equal(finds[0].rank, 'normal');
-    assert.ok(finds.some(f => f.petName === 'Baby Chick'));
+    assert.equal(finds[0].rank, 'common');
+    assert.ok(finds.some(f => f.petName === 'Chick'));
+    assert.ok(finds.some(f => f.petName === 'Pig' && f.rank === 'rare'), 'pig = rare');
     assert.ok(!finds.some(f => f.petName === 'Ellie'), 'pet tim tidak ikut');
+  });
+
+  it('memetakan spesies unicode ke rank yang benar', () => {
+    const { speciesInfo } = require('../src/utils/petRanks');
+    assert.equal(speciesInfo('pig2').rank, 'rare');
+    assert.equal(speciesInfo('cow2').rank, 'rare');
+    assert.equal(speciesInfo('sheep').rank, 'rare');
+    assert.equal(speciesInfo('baby_chick').rank, 'uncommon');
+    assert.equal(speciesInfo('chipmunk').rank, 'uncommon');
+    assert.equal(speciesInfo('rooster').rank, 'uncommon');
+    assert.equal(speciesInfo('bug').rank, 'common');
   });
 
   it('rank emoji custom dari prefiks nama', () => {
@@ -57,7 +69,7 @@ describe('petTracker parse', () => {
   it('parseFoundList campuran shortcode dan emoji custom', () => {
     const finds = tracker.parseFoundList(':bee: <a:dgorilla:123> :bug:');
     assert.deepEqual(finds.map(f => f.petName), ['Bee', 'Gorilla', 'Bug']);
-    assert.deepEqual(finds.map(f => f.rank), ['normal', 'distorted', 'normal']);
+    assert.deepEqual(finds.map(f => f.rank), ['common', 'distorted', 'common']);
   });
 
   it('mengambil username dari header hunt', () => {

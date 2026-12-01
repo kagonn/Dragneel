@@ -15,6 +15,7 @@ const RANK_ALIASES = {
   cp: 'cpatreon', cpatreon: 'cpatreon',
   p: 'patreon', patreon: 'patreon',
   n: 'normal', normal: 'normal',
+  g: 'gem', gem: 'gem',
 };
 
 // Quality wakil untuk rank standar, agar battleEmoji.rankEmoji() memilih emoji
@@ -35,6 +36,7 @@ const RANK_TOKENS = {
   distorted: '<a:distorted:1541933796491006003>',
   cpatreon: '<a:cpatreon:1541932219772313661>',
   patreon: '<:patreon:1541932179817504822>',
+  gem: '<a:gem:1522265989046210710>',
 };
 const GEM = '<a:gem:1522265989046210710>';
 
@@ -42,8 +44,86 @@ const GEM = '<a:gem:1522265989046210710>';
 const RANK_EMOJI = {
   normal: '🐾', common: '⚪', uncommon: '🟢', rare: '🔵', epic: '🟣',
   mythic: '🟠', legendary: '🟡', fabled: '🔴', special: '⭐', hidden: '👻',
-  distorted: '🌀', cpatreon: '💎', patreon: '💖',
+  distorted: '🌀', cpatreon: '💎', patreon: '💖', gem: '💎',
 };
+
+// Spesies hewan → rank (referensi OwO/Lucy). Shortcode unicode; angka di
+// belakang diabaikan (mis. pig2 → pig).
+const SPECIES = {
+  // common
+  bee: { name: 'Bee', rank: 'common' },
+  bug: { name: 'Bug', rank: 'common' },
+  snail: { name: 'Snail', rank: 'common' },
+  beetle: { name: 'Beetle', rank: 'common' },
+  butterfly: { name: 'Butterfly', rank: 'common' },
+  // uncommon
+  baby_chick: { name: 'Chick', rank: 'uncommon' },
+  chick: { name: 'Chick', rank: 'uncommon' },
+  mouse: { name: 'Mouse', rank: 'uncommon' },
+  chicken: { name: 'Chicken', rank: 'uncommon' },
+  rooster: { name: 'Chicken', rank: 'uncommon' },
+  rabbit: { name: 'Rabbit', rank: 'uncommon' },
+  chipmunk: { name: 'Chipmunk', rank: 'uncommon' },
+  // rare
+  sheep: { name: 'Sheep', rank: 'rare' },
+  pig: { name: 'Pig', rank: 'rare' },
+  cow: { name: 'Cow', rank: 'rare' },
+  dog: { name: 'Dog', rank: 'rare' },
+  cat: { name: 'Cat', rank: 'rare' },
+  // epic
+  crocodile: { name: 'Crocodile', rank: 'epic' },
+  tiger: { name: 'Tiger', rank: 'epic' },
+  penguin: { name: 'Penguin', rank: 'epic' },
+  elephant: { name: 'Elephant', rank: 'epic' },
+  whale: { name: 'Whale', rank: 'epic' },
+  // mythic
+  dragon: { name: 'Dragon', rank: 'mythic' },
+  unicorn: { name: 'Unicorn', rank: 'mythic' },
+  snowman: { name: 'Snowman', rank: 'mythic' },
+  ghost: { name: 'Ghost', rank: 'mythic' },
+  dove: { name: 'Dove', rank: 'mythic' },
+  // patreon
+  pbird: { name: 'Pbird', rank: 'patreon' },
+  pdolphin: { name: 'Pdolphin', rank: 'patreon' },
+  pogre: { name: 'Pogre', rank: 'patreon' },
+  pscorpion: { name: 'Pscorpion', rank: 'patreon' },
+  ptiger: { name: 'Ptiger', rank: 'patreon' },
+  // gem
+  camel: { name: 'Camel', rank: 'gem' },
+  fish: { name: 'Fish', rank: 'gem' },
+  panda: { name: 'Panda', rank: 'gem' },
+  shrimp: { name: 'Shrimp', rank: 'gem' },
+  spider: { name: 'Spider', rank: 'gem' },
+  // legendary
+  deer: { name: 'Deer', rank: 'legendary' },
+  fox: { name: 'Fox', rank: 'legendary' },
+  lion: { name: 'Lion', rank: 'legendary' },
+  owl: { name: 'Owl', rank: 'legendary' },
+  squid: { name: 'Squid', rank: 'legendary' },
+  // fabled
+  boar: { name: 'Boar', rank: 'fabled' },
+  eagle: { name: 'Eagle', rank: 'fabled' },
+  frog: { name: 'Frog', rank: 'fabled' },
+  gorilla: { name: 'Gorilla', rank: 'fabled' },
+  wolf: { name: 'Wolf', rank: 'fabled' },
+  // hidden
+  koala: { name: 'Koala', rank: 'hidden' },
+  lizard: { name: 'Lizard', rank: 'hidden' },
+  monkey: { name: 'Monkey', rank: 'hidden' },
+  snake: { name: 'Snake', rank: 'hidden' },
+  octopus: { name: 'Octopus', rank: 'hidden' },
+  // distorted
+  glitchparrot: { name: 'Glitchparrot', rank: 'distorted' },
+  glitchotter: { name: 'Glitchotter', rank: 'distorted' },
+  glitchraccoon: { name: 'Glitchraccoon', rank: 'distorted' },
+  glitchflamingo: { name: 'Glitchflamingo', rank: 'distorted' },
+  glitchzebra: { name: 'GlitchZebra', rank: 'distorted' },
+};
+
+function speciesInfo(shortcode) {
+  const key = String(shortcode || '').toLowerCase().replace(/\d+$/, '');
+  return SPECIES[key] || null;
+}
 
 function normalizeRanks(inputs) {
   const out = [];
@@ -71,4 +151,4 @@ function rankEmojis(ranks, specialTokens = {}) {
   return (ranks || []).map(rank => rankEmoji(rank, specialTokens)).join(' ');
 }
 
-module.exports = { RANK_ALIASES, RANK_EMOJI, RANK_TOKENS, RANK_QUALITY, GEM, normalizeRanks, rankEmoji, rankEmojis };
+module.exports = { RANK_ALIASES, RANK_EMOJI, RANK_TOKENS, RANK_QUALITY, GEM, SPECIES, normalizeRanks, rankEmoji, rankEmojis, speciesInfo };
