@@ -19,8 +19,8 @@ function helpText(prefix) {
     `\`${prefix}pt add S\` / \`${prefix}pt remove S\` — tambah/hapus rank di config track`,
     `\`${prefix}pt on\` / \`${prefix}pt off\` — aktif/nonaktif`,
     `\`${prefix}pt status\` — lihat konfigurasi`,
-    `\`${prefix}pt delete all confirm\` — hapus semua catchlist kamu`,
-    `\`${prefix}pt delete L M\` — hapus catchlist rank Legendary/Mythic`,
+    `\`${prefix}pt hapus all confirm\` — hapus semua catchlist kamu`,
+    `\`${prefix}pt hapus L M\` — hapus catchlist rank Legendary/Mythic`,
     '',
     'Huruf rank: C common, U uncommon, R rare, E epic, M mythic, L legendary, F fabled, S special, H hidden, D distorted, CP cpatreon, P patreon, G gem, N normal.',
   ].join('\n');
@@ -186,7 +186,7 @@ async function handlePetTrackCommand(message, args, prefix, deps = {}) {
     return send(message, { content: statusText(saved, storage.rankEmojiMap()) });
   }
 
-  if (['add', 'tambah', 'remove', 'hapus'].includes(sub)) {
+  if (['add', 'tambah', 'remove'].includes(sub)) {
     const input = normalizeRanks(args.slice(1));
     if (!input.length) return send(message, { content: `Format: \`${prefix}pt add L M\` atau \`${prefix}pt remove L M\`` });
     const config = storage.getConfig(userId);
@@ -197,17 +197,17 @@ async function handlePetTrackCommand(message, args, prefix, deps = {}) {
     return send(message, { content: statusText(saved, storage.rankEmojiMap()) });
   }
 
-  if (['delete', 'del'].includes(sub)) {
+  if (['hapus', 'delete', 'del'].includes(sub)) {
     const rest = args.slice(1);
     if ((rest[0] || '').toLowerCase() === 'all') {
       if ((rest[1] || '').toLowerCase() !== 'confirm') {
-        return send(message, { content: `⚠️ Ini akan menghapus **semua** catchlist kamu. Jalankan \`${prefix}pt delete all confirm\` untuk lanjut.` });
+        return send(message, { content: `⚠️ Ini akan menghapus **semua** catchlist kamu. Jalankan \`${prefix}pt hapus all confirm\` untuk lanjut.` });
       }
       const removed = storage.deleteFinds(userId, null);
       return send(message, { content: `🗑️ Catchlist kamu dihapus (${removed} entri).` });
     }
     const ranks = normalizeRanks(rest);
-    if (!ranks.length) return send(message, { content: `Format: \`${prefix}pt delete L M\` atau \`${prefix}pt delete all confirm\`` });
+    if (!ranks.length) return send(message, { content: `Format: \`${prefix}pt hapus L M\` atau \`${prefix}pt hapus all confirm\`` });
     const removed = storage.deleteFinds(userId, ranks);
     return send(message, { content: `🗑️ Catchlist rank ${rankEmojis(ranks, storage.rankEmojiMap())} dihapus (${removed} entri).` });
   }
