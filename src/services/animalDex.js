@@ -615,16 +615,24 @@ function unionMatches(perQuery) {
 function parseStatFilter(input) {
   const tokens = String(input || '').trim().split(/\s+/).filter(Boolean);
   if (!tokens.length || tokens.length > STAT_KEYS.length) return null;
-  if (!tokens.every(token => token === '*' || /^\d+$/.test(token))) return null;
+  const isStat = token => token === '*' || /^\d+$/.test(token) || /^\d+-\d+$/.test(token);
+  if (!tokens.every(isStat)) return null;
   const stats = {};
   tokens.forEach((token, index) => {
-    if (token !== '*') stats[STAT_KEYS[index]] = Number(token);
+    if (token === '*') return;
+    const range = /^(\d+)-(\d+)$/.exec(token);
+    const a = range ? Number(range[1]) : Number(token);
+    const b = range ? Number(range[2]) : Number(token);
+    stats[STAT_KEYS[index]] = { min: Math.min(a, b), max: Math.max(a, b) };
   });
   return { tokens, stats };
 }
 
 function matchesStats(animal, stats) {
-  return Object.entries(stats).every(([key, value]) => Number(animal.stats?.[key]) === value);
+  return Object.entries(stats).every(([key, range]) => {
+    const value = Number(animal.stats?.[key]);
+    return Number.isFinite(value) && value >= range.min && value <= range.max;
+  });
 }
 
 function formatStatFilterEmbed(filter, results) {
@@ -702,6 +710,7 @@ function formatDexUsage(prefix) {
       '• `' + p + ' dex lawliet -c` — tabel stat ringkas',
       '• `' + p + ' dex 1 10` — cari stat hp=1, att=10 (urutan hp att pr wp mag mr)',
       '• `' + p + ' dex * 11 * 2` — `*` = stat bebas',
+      '• `' + p + ' dex * * 6-15` — rentang stat pr 6–15',
       '',
       'Boleh menempel emoji hewan dari kartu Lucy, mis. `' + p + ' dex <a:lawliet:123>`.',
       'Alias perintah: `' + p + ' d`.'
