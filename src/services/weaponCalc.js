@@ -362,12 +362,6 @@ function detailSections(calc) {
   const sections = [header.join('\n')];
 
   if (calc.def) {
-    sections.push([
-      '### Quality ranges',
-      `Reroll pasif: Min **${pct(calc.passiveMin)}%** ⁞ Max **${pct(calc.maxQuality)}%**`,
-      'Reroll stat: Min **0%** ⁞ Max **100%**',
-    ].join('\n'));
-
     const breakdown = breakdownLines(calc);
     if (breakdown.length) sections.push(['### Breakdown', ...breakdown].join('\n'));
 
@@ -379,6 +373,7 @@ function detailSections(calc) {
     }
   }
   if (calc.warnings.length) sections.push(['### Catatan', ...calc.warnings].join('\n'));
+  if (calc.blueprint) sections.push(`-# \`${calc.blueprint}\``);
   return sections;
 }
 
