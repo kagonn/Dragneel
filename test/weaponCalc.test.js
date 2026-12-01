@@ -77,10 +77,11 @@ describe('perhitungan quality weapon', () => {
 });
 
 describe('tampilan ringkasan dan detail', () => {
-  it('ringkasan memuat max% dan blueprint dalam inline code', () => {
+  it('ringkasan memakai kualitas saat ini (bukan max) dan blueprint inline code', () => {
     const result = calc.calculate(calc.parseWeaponCard(weaponMessage()));
     const summary = calc.summaryText(result);
-    assert.match(summary, /max/);
+    assert.match(summary, /\*\*99%\*\*/);
+    assert.doesNotMatch(summary, /max/);
     assert.match(summary, /`pdagger gslay 97`/);
   });
 
