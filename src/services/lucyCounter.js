@@ -527,7 +527,7 @@ async function handleMessage(message, { onCounted } = {}) {
   if (await handleCommand(message)) return;
   const prefix = getGuildSettings(message.guildId).prefix || DEFAULT_PREFIX;
   const matched = matchPrefix(message.content.trim(), prefix);
-  if (matched !== null && /^\s*(?:lcountd|lcountall|lcount|lucycount|lucy\s+count|ltarget|ltargetlb|lservers|lserver|lserverlb|lucytarget|lreminder|lrem|reminder|llb|llbboard|lboard|pray|curse|battle|hunt)(?:\s|$)/i.test(matched)) return;
+  if (matched !== null && /^\s*(?:lcountd|lcountall|lcount|lucycount|lucy\s+count|ltarget|ltargetlb|lservers|lserver|lserverlb|lucytarget|lreminder|lrem|reminder|llb|llbboard|lboard|lb|leaderboard|pray|curse|battle|hunt)(?:\s|$)/i.test(matched)) return;
 
   const settings = getGuildSettings(message.guildId);
   const config = settings.lucyCounter;
