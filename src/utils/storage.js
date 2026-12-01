@@ -21,6 +21,9 @@ const defaults = () => ({
   mathRace: { enabled: true, channelId: null, durationSeconds: 30 },
   lucyReminder: { enabled: true, premium: false, replies: {}, lucyPrefixes: null },
   autoThreadRep: { enabled: true, channelId: null, targetUserId: '1515658233174294569', amount: '50k', threadNamePrefix: 'Rep', autoArchiveDuration: 1440 },
+  // Hapus otomatis pesan di channel target. `from`: all|bot|user, `match`:
+  // contains|exact|regex. `keywords` kosong = semua pesan.
+  autoDelete: { enabled: false, channelIds: [], from: 'all', match: 'contains', keywords: [], delaySeconds: 0, ignoreCommands: true },
   // Custom Reminder. `collectibles` menambah tipe collectible per server;
   // `randomImages` menyediakan sumber untuk variabel {CAT}/{DOG}.
   reminders: { collectibles: [], randomImages: { cats: [], dogs: [] } }
@@ -45,6 +48,11 @@ function mergeSettings(saved = {}) {
     mathRace: { ...base.mathRace, ...(saved.mathRace || {}) },
     lucyReminder: { ...base.lucyReminder, ...(saved.lucyReminder || {}), replies: { ...(saved.lucyReminder?.replies || {}) } },
     autoThreadRep: { ...base.autoThreadRep, ...(saved.autoThreadRep || {}) },
+    autoDelete: {
+      ...base.autoDelete, ...(saved.autoDelete || {}),
+      channelIds: [...(saved.autoDelete?.channelIds || base.autoDelete.channelIds)],
+      keywords: [...(saved.autoDelete?.keywords || base.autoDelete.keywords)]
+    },
     reminders: {
       ...base.reminders, ...(saved.reminders || {}),
       collectibles: [...(saved.reminders?.collectibles || base.reminders.collectibles)],

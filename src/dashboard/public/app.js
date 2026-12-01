@@ -50,6 +50,15 @@ function renderSettings(settings) {
   $('boss-detail').textContent = settings.channelId ? 'Channel telah dipilih' : 'Channel belum dikonfigurasi';
   $('rep-state').textContent = rep.enabled ? 'Aktif' : 'Nonaktif';
   $('rep-detail').textContent = rep.channelId ? 'Channel: ' + ($('rep-channel-id').selectedOptions[0]?.textContent || rep.channelId) : 'Channel belum dipilih';
+  const ad = settings.autoDelete || {};
+  $('auto-delete-enabled').checked = Boolean(ad.enabled);
+  const adChannels = new Set(ad.channelIds || []);
+  for (const option of $('auto-delete-channels').options) option.selected = adChannels.has(option.value);
+  $('auto-delete-from').value = ad.from || 'all';
+  $('auto-delete-match').value = ad.match || 'contains';
+  $('auto-delete-keywords').value = (ad.keywords || []).join('\n');
+  $('auto-delete-delay').value = Number(ad.delaySeconds || 0);
+  $('auto-delete-ignore-commands').checked = ad.ignoreCommands !== false;
 }
 function setDonationStatus(message, bad = false) {
   const box = $('donation-status');
@@ -383,6 +392,7 @@ async function loadGuild(id) {
   const data = await api('/api/settings?guildId=' + encodeURIComponent(id));
   selectOptions($('channel-id'), data.channels, 'Pilih channel teks', data.settings.channelId);
   selectOptions($('rep-channel-id'), data.channels, 'Pilih channel Auto Thread Rep', data.settings.autoThreadRep.channelId);
+  selectOptions($('auto-delete-channels'), data.channels, 'Pilih channel target', '');
   selectOptions($('family100-channel'), data.channels, 'Semua channel (default)', data.settings.family100?.channelId);
   selectOptions($('lucy-target-channel'), data.channels, 'Pilih channel laporan target', data.settings.lucyCounter?.targetChannelId);
   selectOptions($('lucy-blacklisted-channels'), data.channels, 'Pilih channel untuk di-blacklist', '');
@@ -426,6 +436,15 @@ function collectSettings() {
       amount: $('rep-amount').value.trim(),
       threadNamePrefix: $('thread-prefix').value.trim(),
       autoArchiveDuration: Number($('archive-duration').value)
+    },
+    autoDelete: {
+      enabled: $('auto-delete-enabled').checked,
+      channelIds: [...$('auto-delete-channels').selectedOptions].map(option => option.value).filter(Boolean),
+      from: $('auto-delete-from').value,
+      match: $('auto-delete-match').value,
+      keywords: $('auto-delete-keywords').value.split(/[\r\n,]+/).map(item => item.trim()).filter(Boolean),
+      delaySeconds: Number($('auto-delete-delay').value || 0),
+      ignoreCommands: $('auto-delete-ignore-commands').checked
     }
   };
 }

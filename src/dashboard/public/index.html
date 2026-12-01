@@ -15,6 +15,7 @@
       <a class="nav active" href="#overview">◈ <span>Overview</span></a>
       <a class="nav" href="#boss">🐉 <span>Boss Tracker</span></a>
       <a class="nav" href="#rep">🧵 <span>Auto Thread Rep</span></a>
+      <a class="nav" href="#auto-delete">🗑️ <span>Auto Delete</span></a>
       <a class="nav" href="#lucy-counter">🔢 <span>Lucy Counter</span></a>
       <a class="nav" href="#family100">📺 <span>Family 100</span></a>
       <a class="nav" href="#boss-rewards">🎁 <span>Boss Reward Reminder</span></a>
@@ -108,6 +109,18 @@
             <div class="field"><label for="thread-prefix">AWALAN NAMA THREAD</label><input id="thread-prefix" maxlength="40" placeholder="Rep"><small>Nama thread menjadi awalan + nama pengirim.</small></div>
             <div class="field"><label for="archive-duration">AUTO-ARCHIVE</label><select id="archive-duration"><option value="60">1 jam</option><option value="1440">24 jam</option><option value="4320">3 hari</option><option value="10080">7 hari</option></select><small>Durasi arsip otomatis thread.</small></div>
           </div>
+        </section>
+        <section class="panel" id="auto-delete">
+          <div class="panel-heading"><div><div class="eyebrow">CATEGORY 02B / AUTOMATION</div><h2>🗑️ Auto Delete</h2><p>Hapus otomatis pesan di channel target sesuai filter sumber dan isi.</p></div><label class="switch"><input id="auto-delete-enabled" type="checkbox"><span></span></label></div>
+          <div class="form-grid">
+            <div class="field"><label for="auto-delete-channels">CHANNEL TARGET</label><select id="auto-delete-channels" multiple size="5"></select><small>Pesan di channel ini yang akan dihapus (bisa lebih dari satu).</small></div>
+            <div class="field"><label for="auto-delete-from">DARI</label><select id="auto-delete-from"><option value="all">Semua (bot &amp; user)</option><option value="bot">Bot saja</option><option value="user">User saja</option></select><small>Filter sumber pesan.</small></div>
+            <div class="field"><label for="auto-delete-match">CARA COCOK ISI</label><select id="auto-delete-match"><option value="contains">Mengandung</option><option value="exact">Sama persis</option><option value="regex">Regex</option></select><small>Bagaimana kata kunci dicocokkan ke isi pesan.</small></div>
+            <div class="field"><label for="auto-delete-delay">JEDA HAPUS (DETIK)</label><input id="auto-delete-delay" type="number" min="0" max="86400" step="1" value="0"><small>0 = hapus langsung.</small></div>
+            <div class="field" style="grid-column: 1 / -1;"><label for="auto-delete-keywords">KATA KUNCI ISI</label><textarea id="auto-delete-keywords" rows="4" placeholder="satu per baris atau pisahkan koma"></textarea><small>Kosong = semua pesan. Cocok salah satu (OR). Untuk regex, tulis pola per baris.</small></div>
+            <div class="field"><label for="auto-delete-ignore-commands">ABAIKAN PESAN PERINTAH</label><label class="switch"><input id="auto-delete-ignore-commands" type="checkbox" checked><span></span></label><small>Jangan hapus pesan yang diawali prefix perintah.</small></div>
+          </div>
+          <p>Perintah: <code>[prefix]autodelete on|off</code>, <code>[prefix]autodelete channel add #ch</code>, <code>[prefix]autodelete from all|bot|user</code>, <code>[prefix]autodelete filter kata1, kata2</code>, <code>[prefix]autodelete delay 0</code>, <code>[prefix]autodelete status</code>.</p>
         </section>
         <section class="panel" id="donation">
           <div class="panel-heading"><div><div class="eyebrow">CATEGORY 06 / GLOBAL SUPPORT</div><h2>💖 Donasi Global</h2><p>Konfigurasi ini berlaku untuk semua server. Nominal dicatat manual; daftar donatur dikelola di sini dan dipakai untuk keringanan cooldown simulasi.</p></div><label class="switch"><input id="donation-enabled" type="checkbox"><span></span></label></div>
