@@ -288,6 +288,14 @@ function userTotal(guildId, userId, fromDay, toDay, actions) {
   return Number(row?.count) || 0;
 }
 
+// Hapus cooldown aksi satu server. Dipakai saat counter diaktifkan ulang agar
+// aksi pertama langsung tercatat (tidak tertahan cooldown lama).
+function clearCooldowns(guildId) {
+  const database = getDb();
+  const result = database.prepare('DELETE FROM lucy_action_cooldowns WHERE guild_id = ?').run(String(guildId));
+  return Number(result.changes) || 0;
+}
+
 function resetGuild(guildId) {
   const database = getDb();
   for (const table of ['lucy_action_daily', 'lucy_action_events', 'lucy_action_cooldowns', 'lucy_action_users']) {
@@ -297,7 +305,7 @@ function resetGuild(guildId) {
 
 module.exports = {
   getDb, recordAction, recordEvent, pruneEvents, userEventsBetween, firstEventAt, getUserName, firstDay,
-  getCooldown, setCooldown, getPrefs, getPref, setPref,
+  getCooldown, setCooldown, clearCooldowns, getPrefs, getPref, setPref,
   topByDay, topByRange, topAllTime, topByRangeAll, topAllTimeAll, userTotal, resetGuild,
   ACTIONS, GROUPS, RETENTION_DAYS
 };

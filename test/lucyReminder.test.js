@@ -102,6 +102,10 @@ describe('lucy action storage', () => {
     assert.equal(store.getCooldown('g', 'u1', 'pray'), 12345);
     assert.equal(store.getCooldown('g', 'u1', 'curse'), 0);
     assert.equal(store.getCooldown('g', 'u2', 'pray'), 0);
+    store.setCooldown('g', 'u1', 'curse', Date.now() + 1000);
+    assert.ok(store.clearCooldowns('g') >= 1, 'cooldown dihapus');
+    assert.equal(store.getCooldown('g', 'u1', 'pray'), 0);
+    assert.equal(store.getCooldown('g', 'u1', 'curse'), 0);
   });
 });
 
