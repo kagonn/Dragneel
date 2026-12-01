@@ -28,6 +28,7 @@ const teamXpPanel = require('./services/teamXpPanel');
 const huntbotCalc = require('./services/huntbotCalc');
 const blackjackHint = require('./services/blackjackHint');
 const minesHint = require('./services/minesHint');
+const weaponCalc = require('./services/weaponCalc');
 const questHelper = require('./services/questHelper');
 const messageDebug = require('./services/messageDebug');
 
@@ -133,6 +134,7 @@ client.on(Events.MessageCreate, async message => {
   blackjackHint.handleMessage(message).catch(e => console.error('[BlackjackHint]', e));
   minesHint.autoReact(message).catch(e => console.error('[MinesHint] react:', e));
   minesHint.handleMessage(message).catch(e => console.error('[MinesHint]', e));
+  weaponCalc.autoReact(message).catch(e => console.error('[WeaponCalc] react:', e));
   questHelper.handleMessage(message).catch(e => console.error('[QuestHelper]', e));
   handlePrefixMessage(message).catch(e => {
     console.error('[PrefixCommand]', e);
@@ -162,6 +164,8 @@ client.on(Events.MessageReactionAdd, async (reaction, user) => {
     try { await minesHint.handleReaction(reaction, user); }
     catch (e) { console.error('[MinesHint] reaction:', e); }
   }
+  try { await weaponCalc.handleReaction(reaction, user); }
+  catch (e) { console.error('[WeaponCalc] reaction:', e); }
 });
 client.on(Events.MessageUpdate, async (oldMessage, message) => {
   try {
@@ -174,6 +178,7 @@ client.on(Events.MessageUpdate, async (oldMessage, message) => {
     huntbotCalc.autoReact(message).catch(e => console.error('[HuntBotCalc] update react:', e));
     blackjackHint.autoReact(message).catch(e => console.error('[BlackjackHint] update react:', e));
     minesHint.autoReact(message).catch(e => console.error('[MinesHint] update react:', e));
+    weaponCalc.autoReact(message).catch(e => console.error('[WeaponCalc] update react:', e));
     questHelper.handleUpdate(message).catch(e => console.error('[QuestHelper] update:', e));
   } catch (e) { console.error('[MessageUpdate]', e.message); }
 });
