@@ -210,7 +210,7 @@ async function handlePrefixCommand(message, tracker, deps = {}) {
   }
 
   if (sub === 'pettrack') {
-    return handlePetTrackCommand(message, args, prefix, { send: _send, rawSub: parsed.rawSub });
+    return handlePetTrackCommand(message, args, prefix, { send: _send, rawSub: parsed.rawSub, admin: _isAdmin(message) || _isDeveloper(message) });
   }
 
   if (sub === 'team') {

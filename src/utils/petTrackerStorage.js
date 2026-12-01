@@ -120,6 +120,14 @@ function clearFinds(userId) {
   return Number(result.changes) || 0;
 }
 
+// Hapus SEMUA data tracker (semua user): finds + konfigurasi. Admin/developer only.
+function clearAll() {
+  const database = getDb();
+  const finds = database.prepare('DELETE FROM pet_finds').run();
+  database.prepare('DELETE FROM pet_tracker_config').run();
+  return Number(finds.changes) || 0;
+}
+
 function getConfig(userId) {
   const database = getDb();
   const row = database.prepare('SELECT enabled, ranks FROM pet_tracker_config WHERE user_id = ?').get(userId);
@@ -141,4 +149,4 @@ function setConfig(userId, config = {}) {
   return { enabled: Boolean(enabled), ranks };
 }
 
-module.exports = { recordFinds, listFinds, countFinds, rankCounts, clearFinds, getConfig, setConfig, getDb };
+module.exports = { recordFinds, listFinds, countFinds, rankCounts, clearFinds, clearAll, getConfig, setConfig, getDb };
