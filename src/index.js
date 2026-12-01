@@ -31,6 +31,7 @@ const minesHint = require('./services/minesHint');
 const weaponCalc = require('./services/weaponCalc');
 const questHelper = require('./services/questHelper');
 const messageDebug = require('./services/messageDebug');
+const autoDelete = require('./services/autoDelete');
 
 logBuffer.install();
 if (!process.env.DISCORD_TOKEN || !process.env.LUCY_BOT_ID) {
@@ -110,6 +111,7 @@ client.once(Events.ClientReady, async c => {
 });
 client.on(Events.MessageCreate, async message => {
   messageDebug.handleCreate(message).catch(e => console.error('[MessageDebug] create:', e));
+  autoDelete.handleMessage(message).catch(e => console.error('[AutoDelete]', e));
   lucyCounter.handleMessage(message, {
     onCounted: (m, name) => {
       // Pengiriman pengingat ada di engine lucyReminder (menghormati pingMode dan
