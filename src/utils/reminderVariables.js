@@ -159,6 +159,7 @@ const VARIABLES = {
   DAILY_DATE: { description: 'Tanggal reset WIB hari ini sebagai teks (aman di embed)', resolve: c => c.time.dailyDate },
   DAILY_FULL: { description: 'Tanggal + jam reset WIB hari ini sebagai teks (aman di embed)', resolve: c => c.time.dailyFull },
   DAILY_IN: { description: 'Hitung mundur ke reset WIB hari ini (aman di embed)', resolve: c => c.time.dailyRelative },
+  RESET_IN: { description: 'Hitung mundur ke reset WIB berikutnya (aman di embed)', resolve: c => c.time.tomorrowRelative },
   TOMORROW_FULL: { description: 'Tanggal + jam reset WIB besok sebagai teks (aman di embed)', resolve: c => c.time.tomorrowFull },
 
   // --- SERVER ---
@@ -207,6 +208,7 @@ function createRenderContext({ user = {}, guild = null, guildId = null, now = Da
         dailyDate: wibDate(daily),
         dailyFull: wibFull(daily),
         dailyRelative: relativeWib(daily, now),
+        tomorrowRelative: relativeWib(tomorrow, now),
         tomorrowFull: wibFull(tomorrow)
       };
     })()
