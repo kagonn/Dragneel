@@ -63,6 +63,7 @@ function renderSettings(settings) {
   $('auto-delete-bot-ids').value = (ad.botIds || []).join('\n');
   $('auto-delete-keep-ids').value = (ad.keepIds || []).join('\n');
   $('auto-delete-keep-keywords').value = (ad.keepKeywords || []).join('\n');
+  $('auto-delete-keep-bot-ids').value = (ad.keepBotIds || []).join('\n');
   $('auto-delete-keep-match').value = ad.keepMatch || 'contains';
 }
 function setDonationStatus(message, bad = false) {
@@ -458,6 +459,7 @@ function collectSettings() {
         return link ? link[1] : raw ? raw[1] : '';
       }).filter(Boolean),
       keepKeywords: $('auto-delete-keep-keywords').value.split(/[\r\n,]+/).map(item => item.trim()).filter(Boolean),
+      keepBotIds: $('auto-delete-keep-bot-ids').value.split(/[\s,]+/).map(item => item.trim()).filter(Boolean),
       keepMatch: $('auto-delete-keep-match').value
     }
   };
