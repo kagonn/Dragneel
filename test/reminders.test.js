@@ -2177,3 +2177,12 @@ describe('custom reminder — panel Components V2', () => {
     assert.ok(JSON.stringify(json).includes('Custom Reminders'));
   });
 });
+
+describe('custom reminder — RESET_IN', () => {
+  it('menghitung mundur ke reset berikutnya, bukan reset yang sudah lewat', () => {
+    const vars = require('../src/utils/reminderVariables');
+    const ctx = vars.createRenderContext({ now: Date.UTC(2026, 11, 1, 23, 55) }); // 06:55 WIB
+    assert.match(vars.render('{RESET_IN}', ctx), /dalam/);
+    assert.match(vars.render('{DAILY_IN}', ctx), /lalu/);
+  });
+});
