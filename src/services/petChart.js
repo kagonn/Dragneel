@@ -166,7 +166,7 @@ function renderPetChart({ series, stat, start, end }) {
   ctx.fillText('— ' + label, 40 + titleWidth + 8, 58);
   ctx.fillStyle = THEME.muted;
   ctx.font = '14px sans-serif';
-  ctx.fillText('Level ' + start + '–' + end + ' • ' + series.length + ' hewan • garis melengkung', 40, 80);
+  ctx.fillText('Level ' + start + '–' + end + ' • ' + series.length + ' hewan • area abu = bottleneck', 40, 80);
 
   // Legenda (maks 2 kolom × 3 baris) di kanan atas.
   const columns = series.length > 3 ? 2 : 1;
@@ -235,6 +235,57 @@ function renderPetChart({ series, stat, start, end }) {
     ctx.fillText('Lv ' + series[0].points[index].level, plot.x - 10, y + 4);
   }
   ctx.textAlign = 'left';
+
+  // Bottleneck: area antara stat tertinggi dan terendah per level, plus level
+  // pertama saat selisihnya mencapai 10% (bottleneck mulai terasa).
+  const gaps = [];
+  for (let i = 0; i < levels; i += 1) {
+    let max = -Infinity;
+    let min = Infinity;
+    for (const s of series) {
+      const value = s.points[i].value;
+      if (value > max) max = value;
+      if (value < min) min = value;
+    }
+    gaps.push({ max, min, gap: max - min, pct: max > 0 ? (max - min) / max : 0 });
+  }
+  if (series.length > 1) {
+    ctx.beginPath();
+    for (let i = 0; i < levels; i += 1) {
+      const x = xForValue(gaps[i].max);
+      const y = yForIndex(i);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    for (let i = levels - 1; i >= 0; i -= 1) ctx.lineTo(xForValue(gaps[i].min), yForIndex(i));
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+    ctx.fill();
+
+    const threshold = gaps.findIndex(g => g.pct >= 0.1);
+    if (threshold >= 0) {
+      const y = yForIndex(threshold);
+      ctx.strokeStyle = 'rgba(255, 200, 100, 0.55)';
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(plot.x, y);
+      ctx.lineTo(plot.x + plot.w, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#f3c96b';
+      ctx.font = '11px sans-serif';
+      ctx.fillText('Bottleneck Lv ' + series[0].points[threshold].level, plot.x + 4, y - 4);
+    }
+
+    const last = gaps[gaps.length - 1];
+    ctx.fillStyle = THEME.muted;
+    ctx.font = '12px sans-serif';
+    ctx.fillText(
+      'Gap Lv ' + series[0].points[levels - 1].level + ': '
+        + Math.round(last.gap).toLocaleString('id-ID') + ' (' + Math.round(last.pct * 100) + '%)',
+      plot.x,
+      HEIGHT - 40
+    );
+  }
 
   // Penanda pergantian pemimpin (bottleneck): garis putus-putus mendatar di
   // level saat hewan dengan stat tertinggi berganti.
