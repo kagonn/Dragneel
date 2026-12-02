@@ -344,10 +344,15 @@ async function deliverReminder(client, reminder) {
   // Saat tidak menandai, mention di dalam teks diganti nama biasa (bukan `@id`)
   // supaya tetap enak dibaca.
   const text = allowPing ? body : neutraliseMentions(body, { [userId]: displayName });
+  // Saat tidak ping, nama user tetap wajib tampil. Kalau template belum memuat
+  // nama (mis. hanya `{kind}`), tambahkan `**Nama** — ` di depan.
+  const namedText = !allowPing && displayName && !text.includes(displayName)
+    ? `**${displayName}** — ${text}`
+    : text;
   // Satu tag saja: sisipkan mention di depan HANYA bila teks belum memuatnya
   // (mis. teks diawali `{mention}`), supaya tidak muncul dua kali.
-  const alreadyTagged = new RegExp('<@!?' + userId + '>').test(text);
-  const content_ = allowPing && !alreadyTagged ? `<@${userId}> ` + text : text;
+  const alreadyTagged = new RegExp('<@!?' + userId + '>').test(namedText);
+  const content_ = allowPing && !alreadyTagged ? `<@${userId}> ` + namedText : namedText;
   const payload = { allowedMentions };
 
   // Format EMBED: isi pesan hanya ada di embed. `content` dipakai khusus untuk
@@ -370,7 +375,7 @@ async function deliverReminder(client, reminder) {
         config.fields = config.fields.map(f => ({ ...f, name: neutraliseMentions(f.name, names), value: neutraliseMentions(f.value, names) }));
       }
     }
-    payload.embeds = [reminderResolve.buildEmbed(config, body)];
+    payload.embeds = [reminderResolve.buildEmbed(config, namedText)];
   }
   if (useReply && messageId) payload.reply = { messageReference: messageId, failIfNotExists: false };
 
@@ -401,8 +406,8 @@ async function deliveryContext(client, guildId, userId, name, action = null) {
     settings: getGuildSettings(guildId),
     user: {
       id: userId,
-      name: user?.username || name || null,
-      displayName: member?.displayName || user?.globalName || user?.username || name || null,
+      name: user?.username || name || 'Pemain',
+      displayName: member?.displayName || user?.globalName || user?.username || name || 'Pemain',
       nickname: member?.nickname || null,
       mention: `<@${userId}>`,
       avatarUrl: user?.displayAvatarURL?.({ size: 256 }) || null,

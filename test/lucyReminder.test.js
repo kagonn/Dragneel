@@ -146,7 +146,7 @@ describe('lucy reminder engine', () => {
     const svc = require('../src/services/lucyReminder');
     const store = require('../src/utils/lucyActionStorage');
     const { updateGuildSettings } = require('../src/utils/storage');
-    updateGuildSettings('g', s => ({ ...s, lucyReminder: { ...s.lucyReminder, premium: true, replies: { battle: '{count}', pray: '{count}' } } }));
+    updateGuildSettings('g', s => ({ ...s, lucyReminder: { ...s.lucyReminder, premium: true, replies: { battle: '{user} {count}', pray: '{user} {count}' } } }));
     const day = svc.dayKey();
     store.recordAction({ guildId: 'g', userId: 'u1', name: 'Ani', day, action: 'battle' });
     store.recordAction({ guildId: 'g', userId: 'u1', name: 'Ani', day, action: 'hunt' });
@@ -158,13 +158,13 @@ describe('lucy reminder engine', () => {
     const client = { channels: { fetch: async () => ({ isTextBased: () => true, send: async p => { sent.push(p); } }) } };
     const deliver = action => svc.deliverReminder(client, { guildId: 'g', channelId: 'c', userId: 'u1', name: 'Ani', kind: svc.TRIGGER_KIND_TO_REMINDER[action], action, messageId: 'm' });
     await deliver('battle');
-    assert.equal(sent.at(-1).content, '1', 'lb -> hitungan battle saja');
+    assert.equal(sent.at(-1).content, 'Ani 1', 'lb -> hitungan battle saja');
     await deliver('hunt');
-    assert.equal(sent.at(-1).content, '2', 'lh -> hitungan hunt saja');
+    assert.equal(sent.at(-1).content, 'Ani 2', 'lh -> hitungan hunt saja');
     await deliver('pray');
-    assert.equal(sent.at(-1).content, '0', 'lpray -> hitungan pray saja');
+    assert.equal(sent.at(-1).content, 'Ani 0', 'lpray -> hitungan pray saja');
     await deliver('curse');
-    assert.equal(sent.at(-1).content, '0', 'lcurse -> hitungan curse sendiri, bukan pray');
+    assert.equal(sent.at(-1).content, 'Ani 0', 'lcurse -> hitungan curse sendiri, bukan pray');
   });
 
   it('uses an action-level custom reply when one is set', async () => {
@@ -1895,5 +1895,19 @@ describe('retensi kejadian aksi', () => {
     store.resetGuild('guild1');
     const left = store.userEventsBetween('guild1', 'u3', 0, Date.now() + 1000);
     assert.deepEqual(left, {});
+  });
+});
+
+describe('lucy reminder — nama user saat ping none', () => {
+  it('menambahkan nama user bila template tidak memuat nama', async () => {
+    const svc = require('../src/services/lucyReminder');
+    const store = require('../src/utils/lucyActionStorage');
+    const { updateGuildSettings } = require('../src/utils/storage');
+    updateGuildSettings('g', s => ({ ...s, lucyReminder: { ...s.lucyReminder, replies: { battle: '**Semangat HUNT/BATTLE ** 🛸' } } }));
+    store.setPref('u1', 'battle', { enabled: true, pingMode: 'none' });
+    const sent = [];
+    const client = { channels: { fetch: async () => ({ isTextBased: () => true, send: async p => { sent.push(p); } }) } };
+    await svc.deliverReminder(client, { guildId: 'g', channelId: 'c', userId: 'u1', name: 'Ani', kind: 'battle', messageId: 'm1' });
+    assert.match(sent[0].content, /\*\*Ani\*\*/);
   });
 });
