@@ -10,6 +10,7 @@ const { buildDonationPayload } = require('./donation');
 const { handleStealCommand } = require('./steal');
 const { handleDebugCommand } = require('./messageDebug');
 const { handleDumpCommand } = require('./messageDump');
+const { handlePetCommand } = require('./petChart');
 const { handleAutoDeleteCommand } = require('./autoDelete');
 const { handlePetTrackCommand } = require('./petTrack');
 const reminderStore = require('../utils/reminderStorage');
@@ -127,6 +128,15 @@ function parseDexInput(content, prefix) {
   return { args: parts.slice(1) };
 }
 
+// Perintah chart hewan: `<prefix> pet chart <hewan...> -<stat> -<levelAwal>-<levelAkhir>`.
+function parsePetInput(content, prefix) {
+  const matched = matchPrefix(content, prefix);
+  if (matched === null) return null;
+  const parts = matched.trim().split(/\s+/);
+  if ((parts[0] || '').toLowerCase() !== 'pet') return null;
+  return { args: parts.slice(1) };
+}
+
 function isAdmin(message) {
   return Boolean(message.member?.permissions?.has(PermissionFlagsBits.ManageGuild));
 }
@@ -173,6 +183,12 @@ async function handlePrefixCommand(message, tracker, deps = {}) {
       return;
     }
     return _send(message, payload);
+  }
+
+  const pet = parsePetInput(message.content, prefix);
+  if (pet) {
+    await handlePetCommand(message, pet.args, prefix);
+    return;
   }
 
   const parsed = parsePrefixInput(message.content, prefix);
