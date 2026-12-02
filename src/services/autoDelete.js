@@ -75,6 +75,9 @@ function matchesKeep(message, config) {
   if (ids.includes(String(message?.id || ''))) return true;
   const keywords = normalizeKeywords(config?.keepKeywords);
   if (!keywords.length) return false;
+  // Kalau keepBotIds diisi, pengecualian isi hanya berlaku untuk bot tersebut.
+  const keepBots = normalizeIds(config?.keepBotIds);
+  if (keepBots.length && !keepBots.includes(String(message?.author?.id || ''))) return false;
   return matchesContent(message?.content, normalizeMatch(config?.keepMatch), keywords);
 }
 
@@ -120,9 +123,11 @@ function describe(config) {
   const botLabel = { off: 'nonaktif', include: 'hanya bot di daftar', exclude: 'semua bot kecuali daftar' }[botMode];
   const keepIds = normalizeIds(c.keepIds);
   const keepKeywords = normalizeKeywords(c.keepKeywords);
+  const keepBots = normalizeIds(c.keepBotIds);
   const keepParts = [];
   if (keepIds.length) keepParts.push('ID ' + keepIds.map(id => '`' + id + '`').join(', '));
   if (keepKeywords.length) keepParts.push('isi ' + keepKeywords.map(k => '`' + k + '`').join(', '));
+  if (keepBots.length) keepParts.push('hanya bot ' + keepBots.map(id => '`' + id + '`').join(', '));
   return [
     `**Auto Delete:** ${c.enabled ? 'aktif' : 'nonaktif'}`,
     `**Channel target:** ${(c.channelIds || []).length ? c.channelIds.map(id => `<#${id}>`).join(', ') : '-'}`,

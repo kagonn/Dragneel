@@ -20,6 +20,8 @@ function helpText(prefix) {
     `\`${prefix} autodelete delay <0-86400>\` — jeda hapus (detik)`,
     `\`${prefix} autodelete keep add|remove <link|ID>\` — kecualikan pesan tertentu`,
     `\`${prefix} autodelete keep clear\` — kosongkan pengecualian ID`,
+    `\`${prefix} autodelete keepbot add|remove <@bot|ID>\` — batasi pengecualian isi ke bot tertentu`,
+    `\`${prefix} autodelete keepbot clear\` — kosongkan batas bot`,
     `\`${prefix} autodelete keepfilter <kata1, kata2>\` — kecualikan berdasarkan isi`,
     `\`${prefix} autodelete keepfilter clear\``,
     `\`${prefix} autodelete keepmatch contains|exact|regex\``,
@@ -158,6 +160,24 @@ async function handleAutoDeleteCommand(message, args, prefix, deps = {}) {
     else if (['remove', 'hapus'].includes(action)) next = current.filter(id => !ids.includes(id));
     else next = [...new Set(ids)];
     return reply('✅ Pengecualian pesan diperbarui.', updateConfig(message.guildId, { keepIds: next }));
+  }
+
+  if (['keepbot', 'kecualibot'].includes(sub)) {
+    const action = (rest[0] || '').toLowerCase();
+    if (['clear', 'reset', 'kosong'].includes(action)) {
+      return reply('🗑️ Batas bot untuk pengecualian isi dikosongkan.', updateConfig(message.guildId, { keepBotIds: [] }));
+    }
+    const addRemove = ['add', 'tambah', 'remove', 'hapus', 'set'].includes(action);
+    const ids = parseBotIds(addRemove ? rest.slice(1) : rest);
+    if (!ids.length) {
+      return send(message, `Format: \`${prefix} autodelete keepbot add|remove <@bot|ID>\` atau \`${prefix} autodelete keepbot clear\``);
+    }
+    const current = getGuildSettings(message.guildId).autoDelete.keepBotIds || [];
+    let next;
+    if (['add', 'tambah'].includes(action)) next = [...new Set([...current, ...ids])];
+    else if (['remove', 'hapus'].includes(action)) next = current.filter(id => !ids.includes(id));
+    else next = [...new Set(ids)];
+    return reply('✅ Batas bot untuk pengecualian isi diperbarui.', updateConfig(message.guildId, { keepBotIds: next }));
   }
 
   if (['keepfilter', 'kecualifilter'].includes(sub)) {

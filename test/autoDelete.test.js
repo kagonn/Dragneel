@@ -118,3 +118,16 @@ describe('autoDelete shouldDelete', () => {
     assert.equal(ad.shouldDelete(msg({ content: 'loot drop' }), { ...base, keywords: ['rare'] }, 'd'), false);
   });
 });
+
+describe('autoDelete keepbot', () => {
+  it('pengecualian isi hanya berlaku untuk bot tertentu', () => {
+    const botA = '111111111111111111';
+    const botB = '222222222222222222';
+    const user = '333333333333333333';
+    const config = { ...base, botMode: 'off', keepKeywords: ['hewan baru'], keepMatch: 'contains', keepBotIds: [botA] };
+    assert.equal(ad.shouldDelete(msg({ content: 'HEWAN BARU', author: { id: botA, bot: true } }), config, 'd'), false, 'botA + isi cocok = aman');
+    assert.equal(ad.shouldDelete(msg({ content: 'lain', author: { id: botA, bot: true } }), config, 'd'), true, 'botA isi lain = hapus');
+    assert.equal(ad.shouldDelete(msg({ content: 'HEWAN BARU', author: { id: user, bot: false } }), config, 'd'), true, 'user tidak boleh lolos');
+    assert.equal(ad.shouldDelete(msg({ content: 'HEWAN BARU', author: { id: botB, bot: true } }), config, 'd'), true, 'bot lain tidak boleh lolos');
+  });
+});
