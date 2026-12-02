@@ -252,6 +252,17 @@ function render(text, context) {
   return out.length > MAX_OUTPUT_LENGTH ? out.slice(0, MAX_OUTPUT_LENGTH) : out;
 }
 
+function isHttpsUrl(value) {
+  try { return new URL(String(value)).protocol === 'https:'; } catch { return false; }
+}
+
+// URL ikon/gambar boleh memakai variabel (mis. {USER_AVATAR}). Hasilnya hanya
+// dipakai bila benar-benar https; kalau tidak, field URL-nya dibuang.
+function renderUrl(value, context) {
+  const out = render(value, context);
+  return isHttpsUrl(out) ? out : null;
+}
+
 // Terapkan interpolasi ke konten dan field embed yang diizinkan. Embed tidak
 // diubah strukturnya; hanya nilai string pada field teks yang diinterpolasi.
 function renderEmbed(embed, context) {
@@ -261,11 +272,29 @@ function renderEmbed(embed, context) {
   for (const key of ['title', 'description']) {
     if (typeof out[key] === 'string') out[key] = render(out[key], context);
   }
-  if (out.footer && typeof out.footer === 'object' && typeof out.footer.text === 'string') {
-    out.footer = { ...out.footer, text: render(out.footer.text, context) };
+  if (out.footer && typeof out.footer === 'object') {
+    const footer = { ...out.footer };
+    if (typeof footer.text === 'string') footer.text = render(footer.text, context);
+    if (typeof footer.icon_url === 'string') {
+      const icon = renderUrl(footer.icon_url, context);
+      if (icon) footer.icon_url = icon; else delete footer.icon_url;
+    }
+    out.footer = footer;
   }
-  if (out.author && typeof out.author === 'object' && typeof out.author.name === 'string') {
-    out.author = { ...out.author, name: render(out.author.name, context) };
+  if (out.author && typeof out.author === 'object') {
+    const author = { ...out.author };
+    if (typeof author.name === 'string') author.name = render(author.name, context);
+    if (typeof author.icon_url === 'string') {
+      const icon = renderUrl(author.icon_url, context);
+      if (icon) author.icon_url = icon; else delete author.icon_url;
+    }
+    out.author = author;
+  }
+  for (const key of ['image', 'thumbnail']) {
+    if (!out[key] || typeof out[key] !== 'object') continue;
+    const url = typeof out[key].url === 'string' ? renderUrl(out[key].url, context) : null;
+    if (url) out[key] = { ...out[key], url };
+    else delete out[key];
   }
   if (Array.isArray(out.fields)) {
     out.fields = out.fields.map(field => (field && typeof field === 'object' ? {
