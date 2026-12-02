@@ -93,18 +93,30 @@ function safeIconUrl(value) {
 
 // Kumpulkan nilai goal dari sistem target Lucy yang sudah ada. Bila target tidak
 // aktif atau goal belum diatur, kembalikan null supaya fallback dipakai.
-function goalContext(guildId, userId, now = Date.now()) {
+function goalContext(guildId, userId, now = Date.now(), action = null) {
   if (!guildId) return { available: false };
   const config = getGuildSettings(guildId).lucyCounter || {};
   const goal = Number(config.targetGoal) || 0;
   if (!config.targetEnabled || goal <= 0) return { available: false };
+  const act = String(action || 'lucy').toLowerCase();
   let progress = 0;
   try {
-    const store = require('./lucyCounterStorage');
-    const users = store.getGuildData(guildId).users || {};
-    const user = users[userId];
-    if (user && user.challengeDayKey === challengeCycleKey(new Date(now), config)) {
-      progress = Number(user.challengeCount) || 0;
+    if (act === 'lucy') {
+      const store = require('./lucyCounterStorage');
+      const users = store.getGuildData(guildId).users || {};
+      const user = users[userId];
+      if (user && user.challengeDayKey === challengeCycleKey(new Date(now), config)) {
+        progress = Number(user.challengeCount) || 0;
+      }
+    } else {
+      // Progres mengikuti jenis reminder: battle/hunt atau pray/curse.
+      const store = require('./lucyActionStorage');
+      const cycleKey = challengeCycleKey(new Date(now), config);
+      const toDay = dayKey(new Date(now));
+      const actions = act === 'battle' || act === 'hunt' ? ['battle', 'hunt']
+        : act === 'pray' || act === 'curse' ? ['pray', 'curse']
+        : [act];
+      progress = store.userTotal(guildId, userId, cycleKey, toDay, actions);
     }
   } catch { progress = 0; }
   const schedule = targetSchedule(config);
@@ -176,7 +188,7 @@ function clampValue(value) {
 }
 
 // Nilai acak dikunci sekali per render supaya konsisten dalam satu pesan.
-function createRenderContext({ user = {}, guild = null, guildId = null, now = Date.now(), settings = null, random = Math.random } = {}) {
+function createRenderContext({ user = {}, guild = null, guildId = null, now = Date.now(), settings = null, random = Math.random, action = null } = {}) {
   const cats = Array.isArray(settings?.reminders?.randomImages?.cats) ? settings.reminders.randomImages.cats : [];
   const dogs = Array.isArray(settings?.reminders?.randomImages?.dogs) ? settings.reminders.randomImages.dogs : [];
   const safeList = list => list.filter(u => typeof u === 'string' && /^https:\/\//i.test(u));
@@ -185,7 +197,7 @@ function createRenderContext({ user = {}, guild = null, guildId = null, now = Da
   return {
     user,
     guild,
-    goal: goalContext(guildId, user.id, now),
+    goal: goalContext(guildId, user.id, now, action),
     random: {
       emoji: pick(EMOJIS, random),
       flag: pick(FLAGS, random),

@@ -122,7 +122,7 @@ function resolveForAction({ guildId, userId, action }) {
 function resolveRendered({ guildId, userId, action, legacyVars = {}, context = null }) {
   const resolved = resolveForAction({ guildId, userId, action });
   if (resolved.source === 'builtin') return { ...resolved, content: null, renderedEmbed: null };
-  const ctx = context || variables.createRenderContext({ guildId, user: { id: userId } });
+  const ctx = context || variables.createRenderContext({ guildId, user: { id: userId }, action });
   const content = resolved.message ? renderMessage(resolved.message, { legacyVars, context: ctx }) : null;
   const renderedEmbed = resolved.embed
     ? variables.renderEmbed(renderLegacyEmbed(resolved.embed, legacyVars), ctx)
