@@ -578,6 +578,30 @@ function updateReminder(reminderId, fields, { now = Date.now() } = {}) {
   return getReminder(id);
 }
 
+// Ganti kode (reminder_id) milik user. Award yang sudah diklaim ikut diperbarui.
+function renameReminder(oldId, newId, actorId = null) {
+  const database = getDb();
+  const existing = getReminder(oldId);
+  if (!existing) throw new Error('Reminder tidak ditemukan.');
+  const from = existing.reminderId;
+  const raw = normalizeId(newId).replace(/[^A-Z0-9]/g, '');
+  const to = /^[RC]/.test(raw) ? raw : 'C' + raw;
+  if (!isValidReminderId(to)) throw new Error('Kode reminder tidak valid. Gunakan 4–16 huruf/angka (otomatis diawali C).');
+  if (to === from) return existing;
+  if (getReminder(to)) throw new Error('Kode ' + to + ' sudah dipakai.');
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    database.prepare('UPDATE reminders SET reminder_id = ?, updated_at = ? WHERE reminder_id = ?').run(to, Date.now(), from);
+    database.prepare('UPDATE reminder_awards SET reminder_id = ? WHERE reminder_id = ?').run(to, from);
+    database.exec('COMMIT');
+  } catch (error) {
+    database.exec('ROLLBACK');
+    throw error;
+  }
+  addAudit({ action: 'reminder_rename', reminderId: to, actorId, detail: { from, to } });
+  return getReminder(to);
+}
+
 function transferReminder({ reminderId, fromUserId, toUserId, actorId = null, now = Date.now() }) {
   const existing = getReminder(reminderId);
   if (!existing) return null;
@@ -699,7 +723,7 @@ module.exports = {
   isValidTemplateId, isValidClaimId, isValidReminderId, isValidUserId, normalizeId,
   createTemplate, renameTemplate, customTemplateId, getTemplate, listTemplates, setTemplateAvailable,
   createAward, getAward, listAwards, revokeAward, markAwardRedeemed,
-  createReminder, getReminder, listRemindersByOwner, listAllActive, updateReminder, transferReminder, deleteReminder,
+  createReminder, getReminder, listRemindersByOwner, listAllActive, updateReminder, renameReminder, transferReminder, deleteReminder,
   setGuildReminderSetting, getGuildReminderSetting, listGuildReminderSettings, deleteGuildReminderSetting,
   addAudit, listAudit, inTransaction
 };

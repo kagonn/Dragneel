@@ -2112,3 +2112,18 @@ describe('custom reminder — custom template code', () => {
     assert.deepStrictEqual(reminders.takeCodeArg(['battle', 'embed', 'code=TSFXFR']), { code: 'TSFXFR', args: ['battle', 'embed'] });
   });
 });
+
+describe('custom reminder — rename owned reminder code', () => {
+  it('mengganti kode reminder milik user', () => {
+    const store = require('../src/utils/reminderStorage');
+    const created = store.createReminder({ ownerId: 'u1', templateId: 'TXXXX', message: 'hi', category: 'PRAY_CURSE', format: 'NORMAL', name: 'X' });
+    const renamed = store.renameReminder(created.reminderId, 'MYCODE', 'u1');
+    assert.strictEqual(renamed.reminderId, 'CMYCODE');
+    assert.strictEqual(store.getReminder(created.reminderId), null);
+    assert.strictEqual(store.getReminder('CMYCODE').message, 'hi');
+    assert.strictEqual(store.renameReminder('CMYCODE', 'MYCODE').reminderId, 'CMYCODE');
+
+    const other = store.createReminder({ ownerId: 'u2', templateId: 'TXXXX', message: 'yo' });
+    assert.throws(() => store.renameReminder(other.reminderId, 'CMYCODE'), /sudah dipakai/);
+  });
+});
