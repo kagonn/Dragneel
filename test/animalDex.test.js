@@ -894,3 +894,40 @@ describe('emoji hewan untuk tampilan battle', () => {
     assert.strictEqual(be.animalEmoji({ name: 'x', imageUrl: 'https://cdn.discordapp.com/attachments/1/2/i.png' }), '🐾');
   });
 });
+
+describe('animal dex — pengumuman HEWAN BARU', () => {
+  const newAnimal = () => ({
+    components: [{
+      type: 17,
+      components: [{
+        type: 9,
+        accessory: { type: 11, media: { url: 'https://cdn.discordapp.com/emojis/1577332729752592557.png' } },
+        components: [{
+          type: 10,
+          content: '-# ✨ HEWAN BARU\n## <:cengo:1577332729752592557> cengo\n**Kelangkaan** · <a:cpatreon:1541932219772313661> cpatreon',
+        }],
+      }, {
+        type: 10,
+        content: '**Statistik (22 total)**\n<:hp:1541928276165922906> `9`  <:att:1541928417069375498> `0`  <:pr:1541928475454079077> `7`\n<:wp:1523723591194120354> `2`  <:mg:1523723618016563210> `0`  <:mr:1523723643804281> `4`',
+      }],
+    }],
+  });
+
+  it('membaca nama, kelangkaan, statistik, dan gambar', () => {
+    const dex = require('../src/services/animalDex');
+    const animal = dex.parseAnimalCard(newAnimal());
+    assert.strictEqual(animal.name, 'cengo');
+    assert.strictEqual(animal.rank, 'cpatreon');
+    assert.deepStrictEqual(animal.stats, { hp: 9, attack: 0, protection: 7, wisdom: 2, magic: 0, mr: 4 });
+    assert.strictEqual(animal.emojiName, 'cengo');
+    assert.match(animal.imageUrl, /1577332729752592557/);
+    assert.strictEqual(dex.isAnimalCard(newAnimal()), true);
+  });
+
+  it('menyimpan pengumuman ke dex', () => {
+    const dex = require('../src/services/animalDex');
+    const animal = dex.captureMessage({ toJSON: () => newAnimal(), guildId: 'g', id: 'm1' });
+    assert.strictEqual(animal.name, 'cengo');
+    assert.strictEqual(require('../src/utils/animalDexStorage').getAnimal('cengo').rank, 'cpatreon');
+  });
+});

@@ -279,12 +279,51 @@ function parseStats(text) {
   return { stats, statTokens };
 }
 
+// Format "HEWAN BARU" (pengumuman hewan baru di channel info). Tidak punya
+// alias/nickname/role; hanya nama, kelangkaan, statistik, dan gambar emoji.
+function parseNewAnimalCard({ texts, imageUrl }) {
+  const header = texts.find(t => /HEWAN BARU/i.test(t) && /^\s*##\s/m.test(t));
+  if (!header) return null;
+  const lines = String(header).split('\n');
+  const headingLine = lines.find(line => /^\s*##\s/.test(line));
+  if (!headingLine) return null;
+  const name = stripEmoji(headingLine.replace(/^\s*##\s*/, ''));
+  if (!name) return null;
+  const rarityLine = lines.find(line => /Kelangkaan/i.test(line)) || '';
+  const rarityRaw = rarityLine.replace(/^.*?Kelangkaan\**\s*:?\s*·?\s*/i, '');
+  const rank = stripEmoji(rarityRaw) || null;
+  const statsText = texts.find(t => /Statistik/i.test(t) && /<a?:\w+:\d+>\s*`/i.test(t))
+    || texts.find(t => /<a?:\w+:\d+>\s*`/.test(t))
+    || '';
+  const { stats, statTokens } = parseStats(statsText);
+  const captured = statsText.match(/(\d+)\s*total/i);
+  return {
+    name,
+    nameKey: normalizeName(name),
+    nickname: null,
+    quantity: null,
+    rank,
+    alias: null,
+    points: null,
+    sell: null,
+    sacrifice: null,
+    stats,
+    statTokens,
+    role: null,
+    weapons: null,
+    rarity: rank,
+    capturedTotal: captured ? Number(captured[1]) : null,
+    imageUrl: imageUrl || null,
+    emojiName: emojiNames(headingLine)[0] || null
+  };
+}
+
 // Ubah satu pesan Lucy (raw JSON Components V2) menjadi objek animal.
-// Mengembalikan null bila pesan bukan kartu "Informasi animal".
+// Mendukung kartu "Informasi animal" dan pengumuman "HEWAN BARU".
 function parseAnimalCard(raw) {
   const { texts, imageUrl } = collect(raw);
   const infoText = texts.find(t => /Informasi animal/i.test(t));
-  if (!infoText) return null;
+  if (!infoText) return parseNewAnimalCard({ texts, imageUrl });
 
   const heading = texts.find(t => /^\s*##\s/.test(t) && !t.includes('`'));
   const headingLine = String(heading || '').split('\n')[0];
@@ -334,7 +373,7 @@ function parseAnimalCard(raw) {
 }
 
 function isAnimalCard(raw) {
-  return collect(raw).texts.some(t => /Informasi animal/i.test(t));
+  return collect(raw).texts.some(t => /Informasi animal/i.test(t) || /HEWAN BARU/i.test(t));
 }
 
 // Simpan/merge kartu animal dari sebuah pesan (global, lintas server).
