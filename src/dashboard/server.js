@@ -65,6 +65,7 @@ function publicSettings(settings) {
       botIds: Array.isArray(settings.autoDelete?.botIds) ? settings.autoDelete.botIds : [],
       keepIds: Array.isArray(settings.autoDelete?.keepIds) ? settings.autoDelete.keepIds : [],
       keepKeywords: Array.isArray(settings.autoDelete?.keepKeywords) ? settings.autoDelete.keepKeywords : [],
+      keepBotIds: Array.isArray(settings.autoDelete?.keepBotIds) ? settings.autoDelete.keepBotIds : [],
       keepMatch: ['contains', 'exact', 'regex'].includes(settings.autoDelete?.keepMatch) ? settings.autoDelete.keepMatch : 'contains'
     },
     family100: { enabled: settings.family100?.enabled !== false, channelId: settings.family100?.channelId || '', durationSeconds: Number(settings.family100?.durationSeconds || 0) },
@@ -144,6 +145,9 @@ function validateSettings(input) {
   if (adKeepKeywords.length > 50) throw new Error('Maksimal 50 kata kunci pengecualian.');
   if (adKeepKeywords.some(k => k.length > 200)) throw new Error('Kata kunci pengecualian maksimal 200 karakter.');
   const adKeepMatch = ['contains', 'exact', 'regex'].includes(ad.keepMatch) ? ad.keepMatch : 'contains';
+  const adKeepBotIds = [...new Set(Array.isArray(ad.keepBotIds) ? ad.keepBotIds.map(String) : [])];
+  if (adKeepBotIds.some(id => !/^\d{17,20}$/.test(id))) throw new Error('Daftar bot untuk pengecualian isi berisi ID yang tidak valid.');
+  if (adKeepBotIds.length > 100) throw new Error('Maksimal 100 bot pada pengecualian isi.');
   return {
     enabled: input.enabled,
     channelId,
@@ -171,6 +175,7 @@ function validateSettings(input) {
       botIds: adBotIds,
       keepIds: adKeepIds,
       keepKeywords: adKeepKeywords,
+      keepBotIds: adKeepBotIds,
       keepMatch: adKeepMatch
     }
   };
