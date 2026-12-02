@@ -190,6 +190,19 @@ describe('custom reminder — developer authorization', () => {
     assert.equal(await svc().handleMessage(makeMessage('d r create PRAY_CURSE NORMAL C | z', { userId: 'user1', guildOwner: true })), true);
   });
 
+  it('only developers can rename reminder codes', async () => {
+    const store = storage();
+    const created = store.createReminder({ ownerId: 'user1', templateId: 'TXXXX', message: 'hi', category: 'PRAY_CURSE', format: 'NORMAL', name: 'X' });
+    const denied = makeMessage('d r code ' + created.reminderId + ' MYCODE', { userId: 'user1' });
+    await svc().handleMessage(denied);
+    assert.match(textOf(denied), /Hanya developer bot/);
+    assert.strictEqual(store.getReminder(created.reminderId).reminderId, created.reminderId);
+
+    const dev = makeMessage('d r code ' + created.reminderId + ' MYCODE', { userId: 'dev1', dev: true });
+    await svc().handleMessage(dev);
+    assert.ok(store.getReminder('CMYCODE'), 'kode berubah untuk developer');
+  });
+
   it('rejects unknown subcommands with a helpful message', async () => {
     const message = makeMessage('d r tidakada');
     await svc().handleMessage(message);
