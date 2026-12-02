@@ -97,8 +97,10 @@ function sendText(message, content) {
 }
 
 function parseUserArg(arg) {
-  const match = String(arg || '').match(/^<@!?(\d{17,20})>$/);
-  return match ? match[1] : null;
+  const text = String(arg || '').trim();
+  const mention = text.match(/^<@!?(\d{17,20})>$/);
+  if (mention) return mention[1];
+  return /^\d{17,20}$/.test(text) ? text : null;
 }
 
 function prefixOf(message) {
@@ -268,7 +270,7 @@ function userCommandList(prefix) {
   return [
     { cmd: prefix + ' r redeem <KODE>', desc: 'Klaim reminder dari kode yang dikirim developer.' },
     { cmd: prefix + ' r view <ID>', desc: 'Lihat pratinjau pesan/embed reminder milikmu.' },
-    { cmd: prefix + ' r send <@user> <ID>', desc: 'Bagikan reminder Normal ke user lain (perlu konfirmasi).' },
+    { cmd: prefix + ' r send <@user|ID> <ID>', desc: 'Bagikan reminder Normal ke user lain (perlu konfirmasi).' },
     { cmd: prefix + ' r update <ID> <pesan>', desc: 'Ubah pesan biasa reminder.' },
     { cmd: prefix + ' r embed <ID> <JSON>', desc: 'Atur embed (JSON hasil salin dari discohook juga diterima).' },
     { cmd: prefix + ' r media <URL>', desc: 'Ambil URL media dari Tenor atau Klipy.' },
@@ -286,8 +288,8 @@ function helpText(prefix) {
     '',
     '**Developer**',
     '`' + prefix + ' r create <KATEGORI> <FORMAT>` — buat template; bot membalas kode template (tanpa tanda hubung)',
-    '`' + prefix + ' r give <@user> <KATEGORI> <FORMAT> <isi>` — beri reminder; template dibuat otomatis',
-    '`' + prefix + ' r give <@user> <KODE>` — beri reminder dari template yang sudah ada',
+    '`' + prefix + ' r give <@user|ID> <KATEGORI> <FORMAT> <isi>` — beri reminder; template dibuat otomatis',
+    '`' + prefix + ' r give <@user|ID> <KODE>` — beri reminder dari template yang sudah ada',
     '`' + prefix + ' r delete <ID>` — hapus reminder siapa pun (perlu konfirmasi)',
     '`' + prefix + ' r templates` — daftar kode template',
     '`' + prefix + ' r awards` / `' + prefix + ' r revoke <KODE>` — kelola claim',
@@ -458,7 +460,7 @@ async function handleMessage(message, deps = {}) {
   if (sub === 'send' || sub === 'kirim' || sub === 'gift') {
     const targetId = parseUserArg(args[0]);
     const id = args[1];
-    if (!targetId || !store.isValidReminderId(id)) { await sendError(message, 'Format: `' + prefix + ' r send <@user> <ID>`.'); return true; }
+    if (!targetId || !store.isValidReminderId(id)) { await sendError(message, 'Format: `' + prefix + ' r send <@user|ID> <ID>`.'); return true; }
     if (targetId === message.author.id) { await sendError(message, 'Kamu sudah memiliki reminder itu.'); return true; }
     const reminder = store.getReminder(id);
     if (!reminder) { await sendError(message, 'Reminder tidak ditemukan.'); return true; }
@@ -614,8 +616,8 @@ async function handleMessage(message, deps = {}) {
     const templateArg = args[1];
     if (!targetId || !templateArg) {
       await sendError(message, 'Format:\n' +
-        '• `' + prefix + ' r give <@user> <KODE_TEMPLATE>`\n' +
-        '• `' + prefix + ' r give <@user> <KATEGORI> <FORMAT> <isi>` — template dibuat otomatis\n' +
+        '• `' + prefix + ' r give <@user|ID> <KODE_TEMPLATE>`\n' +
+        '• `' + prefix + ' r give <@user|ID> <KATEGORI> <FORMAT> <isi>` — template dibuat otomatis\n' +
         'Contoh: `' + prefix + ' r give @user battle normal Halo {USER}, ayo battle!`');
       return true;
     }
@@ -631,8 +633,8 @@ async function handleMessage(message, deps = {}) {
       const format = cats.normalizeFormat(args[2]);
       if (!category || !format) {
         await sendError(message, 'Format:\n' +
-          '• `' + prefix + ' r give <@user> <KODE_TEMPLATE>`\n' +
-          '• `' + prefix + ' r give <@user> <KATEGORI> <FORMAT> <isi>`\n' +
+          '• `' + prefix + ' r give <@user|ID> <KODE_TEMPLATE>`\n' +
+          '• `' + prefix + ' r give <@user|ID> <KATEGORI> <FORMAT> <isi>`\n' +
           'Kategori: ' + cats.CATEGORY_KEYS.join(', ') + '\nFormat: ' + cats.FORMAT_KEYS.join(', ') + '\n' +
           'Contoh: `' + prefix + ' r give @user battle normal Halo {USER}, ayo battle!`');
         return true;
@@ -860,5 +862,5 @@ module.exports = {
   inventoryEmbed, inventoryLine, panelRow, panelBackRow, isPanelNav, panelUser,
   isAdmin, isOwner, canManage, isShareable, shareBlockReason,
   // untuk pengujian
-  pendingConfirms, CONFIRM_TTL_MS
+  parseUserArg, pendingConfirms, CONFIRM_TTL_MS
 };

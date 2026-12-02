@@ -1983,3 +1983,13 @@ describe('custom reminder — give satu langkah (satu kode)', () => {
     assert.equal(storage().getReminder(reminderId).active, false);
   });
 });
+
+describe('custom reminder — user argument', () => {
+  it('menerima mention dan ID mentah', () => {
+    const reminders = require('../src/services/reminders');
+    assert.strictEqual(reminders.parseUserArg('239011690979655680'), '239011690979655680');
+    assert.strictEqual(reminders.parseUserArg('<@239011690979655680>'), '239011690979655680');
+    assert.strictEqual(reminders.parseUserArg('<@!239011690979655680>'), '239011690979655680');
+    assert.strictEqual(reminders.parseUserArg('bukan-id'), null);
+  });
+});
