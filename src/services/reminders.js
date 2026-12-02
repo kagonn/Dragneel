@@ -361,6 +361,23 @@ function variablesEmbed() {
     .setDescription(variablesText() + '\n\nContoh timestamp relatif:\n`Halo {USER}, reset <t:{DAILY_TOMORROW}:R>`');
 }
 
+// Respons `r create` versi Components V2; command r give ditulis inline code.
+function templateCreatedPanel(template, category, format, prefix) {
+  const container = new ContainerBuilder().setAccentColor(COLOR.ok);
+  const body = [
+    '## ' + ICON.ok + ' Template Dibuat',
+    '**' + cats.displayNameFor(category, format) + '**',
+    '',
+    '**Kode template:** `' + template.templateId + '`',
+    '**Kategori:** ' + cats.categoryLabel(category),
+    '**Format:** ' + cats.formatLabel(format),
+    '',
+    'Beri ke pemenang: `' + prefix + ' r give @user ' + template.templateId + '`'
+  ].join('\n');
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(body));
+  return { components: [container], flags: MessageFlags.IsComponentsV2 };
+}
+
 function usagePanel(prefix, ownerId) {
   const container = new ContainerBuilder().setAccentColor(THEME_COLOR);
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
@@ -684,17 +701,7 @@ async function handleMessage(message, deps = {}) {
       await sendError(message, error.message);
       return true;
     }
-    await sendEmbed(message, {
-      title: ICON.ok + ' Template Dibuat',
-      color: COLOR.ok,
-      description: '**' + cats.displayNameFor(category, format) + '**',
-      fields: [
-        { name: 'Kode template', value: '`' + template.templateId + '`', inline: true },
-        { name: 'Kategori', value: cats.categoryLabel(category), inline: true },
-        { name: 'Format', value: cats.formatLabel(format), inline: true }
-      ],
-      footer: 'Beri ke pemenang: ' + prefix + ' r give @user ' + template.templateId
-    });
+    await send(message, templateCreatedPanel(template, category, format, prefix));
     return true;
   }
 
@@ -981,7 +988,7 @@ async function onGiveawayWinner({ client, guildId, giveawayId, winnerId, templat
 module.exports = {
   handleMessage, handleComponent, awardReminder, redeemAward, onGiveawayWinner,
   helpText, variablesText, usageEmbed, variablesEmbed, reminderEmbed, contextFor, dmAward,
-  inventoryEmbed, inventoryPanel, inventoryLine, panelRow, panelBackRow, isPanelNav, panelUser,
+  inventoryEmbed, inventoryPanel, inventoryLine, panelRow, panelBackRow, isPanelNav, panelUser, templateCreatedPanel,
   usagePanel, variablesPanel,
   isAdmin, isOwner, canManage, isShareable, shareBlockReason,
   // untuk pengujian
