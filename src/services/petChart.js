@@ -196,43 +196,48 @@ function renderPetChart({ series, stat, start, end }) {
   const maxV = Math.max(...values);
   const minV = Math.min(...values);
   const padding = (maxV - minV) * 0.08 || 1;
-  const top = niceMax(maxV + padding);
-  const bottom = niceMin(minV - padding);
-  const baseY = plot.y + plot.h;
+  const left = niceMin(minV - padding);
+  const right = niceMax(maxV + padding);
   const levels = series[0]?.points.length || 1;
-  const stepX = levels > 1 ? plot.w / (levels - 1) : 0;
-  const xFor = index => plot.x + index * stepX;
-  const yFor = value => baseY - ((value - bottom) / Math.max(1, top - bottom)) * plot.h;
+  const baseY = plot.y + plot.h;
+  // X = stat, Y = level (sesuai permintaan: sumbu ditukar).
+  const xForValue = value => plot.x + ((value - left) / Math.max(1, right - left)) * plot.w;
+  const yForIndex = index => baseY - (levels > 1 ? (index / (levels - 1)) * plot.h : 0);
 
-  // Grid + label Y
+  // Grid vertikal + label X (nilai stat)
   ctx.strokeStyle = THEME.grid;
   ctx.lineWidth = 1;
   ctx.font = '12px sans-serif';
   for (let i = 0; i <= 5; i += 1) {
-    const value = bottom + ((top - bottom) / 5) * i;
-    const y = yFor(value);
+    const value = left + ((right - left) / 5) * i;
+    const x = xForValue(value);
+    ctx.beginPath();
+    ctx.moveTo(x, plot.y);
+    ctx.lineTo(x, baseY);
+    ctx.stroke();
+    ctx.fillStyle = THEME.muted;
+    ctx.textAlign = 'center';
+    ctx.fillText(Math.round(value).toLocaleString('id-ID'), x, baseY + 24);
+  }
+  ctx.textAlign = 'left';
+
+  // Grid horizontal + label Y (level)
+  const ticks = Math.min(6, levels);
+  for (let i = 0; i < ticks; i += 1) {
+    const index = Math.round((i / Math.max(1, ticks - 1)) * (levels - 1));
+    const y = yForIndex(index);
     ctx.beginPath();
     ctx.moveTo(plot.x, y);
     ctx.lineTo(plot.x + plot.w, y);
     ctx.stroke();
     ctx.fillStyle = THEME.muted;
     ctx.textAlign = 'right';
-    ctx.fillText(Math.round(value).toLocaleString('id-ID'), plot.x - 10, y + 4);
+    ctx.fillText('Lv ' + series[0].points[index].level, plot.x - 10, y + 4);
   }
   ctx.textAlign = 'left';
 
-  // Label X
-  ctx.fillStyle = THEME.muted;
-  ctx.textAlign = 'center';
-  const ticks = Math.min(6, levels);
-  for (let i = 0; i < ticks; i += 1) {
-    const index = Math.round((i / Math.max(1, ticks - 1)) * (levels - 1));
-    ctx.fillText('Lv ' + series[0].points[index].level, xFor(index), baseY + 24);
-  }
-  ctx.textAlign = 'left';
-
-  // Penanda pergantian pemimpin (bottleneck): garis putus-putus saat hewan
-  // dengan stat tertinggi berganti.
+  // Penanda pergantian pemimpin (bottleneck): garis putus-putus mendatar di
+  // level saat hewan dengan stat tertinggi berganti.
   if (series.length > 1) {
     let leader = -1;
     for (let i = 0; i < levels; i += 1) {
@@ -241,17 +246,17 @@ function renderPetChart({ series, stat, start, end }) {
         if (series[s].points[i].value > series[best].points[i].value) best = s;
       }
       if (leader !== -1 && best !== leader) {
-        const x = xFor(i);
+        const y = yForIndex(i);
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
         ctx.setLineDash([4, 4]);
         ctx.beginPath();
-        ctx.moveTo(x, plot.y);
-        ctx.lineTo(x, baseY);
+        ctx.moveTo(plot.x, y);
+        ctx.lineTo(plot.x + plot.w, y);
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillStyle = THEME.muted;
         ctx.font = '11px sans-serif';
-        ctx.fillText('Lv ' + series[0].points[i].level, x + 4, plot.y + 12);
+        ctx.fillText('Lv ' + series[0].points[i].level, plot.x + 4, y - 4);
       }
       leader = best;
     }
@@ -259,7 +264,7 @@ function renderPetChart({ series, stat, start, end }) {
 
   // Garis tiap hewan: glow tipis + garis melengkung utama.
   series.forEach(s => {
-    const coords = s.points.map((p, i) => ({ x: xFor(i), y: yFor(p.value) }));
+    const coords = s.points.map((p, i) => ({ x: xForValue(p.value), y: yForIndex(i) }));
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.strokeStyle = s.color + '33';
