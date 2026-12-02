@@ -287,7 +287,7 @@ function userCommandList(prefix) {
     { cmd: prefix + ' r send <@user|ID> <ID>', desc: 'Bagikan reminder Normal ke user lain (perlu konfirmasi).' },
     { cmd: prefix + ' r update <ID> <pesan>', desc: 'Ubah pesan biasa reminder.' },
     { cmd: prefix + ' r embed <ID> <JSON>', desc: 'Atur embed (JSON hasil salin dari discohook juga diterima).' },
-    { cmd: prefix + ' r code <LAMA> <BARU>', desc: 'Ganti kode reminder milikmu (aktif/nonaktif).' },
+    { cmd: prefix + ' r code <LAMA> <BARU>', desc: 'Ganti kode reminder (khusus developer).' },
     { cmd: prefix + ' r media <URL>', desc: 'Ambil URL media dari Tenor atau Klipy.' },
     { cmd: prefix + ' r enable <KODE>', desc: 'Nyalakan satu reminder.' },
     { cmd: prefix + ' r disable <ID>', desc: 'Matikan satu reminder (otomatis kembali ke default server).' }
@@ -474,6 +474,7 @@ async function handleMessage(message, deps = {}) {
 
   // --- code / rename (kode reminder milik user) ---
   if (sub === 'code' || sub === 'kode' || sub === 'rename' || sub === 'ganti') {
+    if (!dev) { await sendError(message, 'Hanya developer bot yang bisa mengganti kode reminder.'); return true; }
     const id = args[0];
     const newCode = args[1];
     if (!store.isValidReminderId(id) || !newCode) {
@@ -482,7 +483,6 @@ async function handleMessage(message, deps = {}) {
     }
     const reminder = store.getReminder(id);
     if (!reminder) { await sendError(message, 'Reminder tidak ditemukan.'); return true; }
-    if (!isOwner(message, reminder)) { await sendError(message, 'Kamu hanya bisa mengubah kode reminder milikmu sendiri.'); return true; }
     try {
       const renamed = store.renameReminder(id, newCode, message.author.id);
       await sendEmbed(message, {
