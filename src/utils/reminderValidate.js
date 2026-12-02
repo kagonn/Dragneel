@@ -30,7 +30,7 @@ function isSafeUrl(value) {
 
 // URL ikon/gambar boleh berisi variabel (mis. {USER_AVATAR}); nilainya baru
 // diinterpolasi saat kirim. Link biasa (url) tetap harus URL https langsung.
-const VARIABLE_URL_RE = /^https?:\/\/\S*\{[A-Z_]+\}\S*$|^\{[A-Z_]+\}$/;
+const VARIABLE_URL_RE = /^https?:\/\/\S*\{[A-Z][A-Z0-9_]*\}\S*$|^\{[A-Z][A-Z0-9_]*\}$/;
 function isSafeUrlOrPlaceholder(value) {
   if (typeof value !== 'string' || !value.trim()) return false;
   const text = value.trim();
@@ -123,7 +123,7 @@ function validateEmbed(input) {
   }
 
   if (input.url !== undefined) {
-    if (!isSafeUrl(input.url)) errors.push('url harus URL https yang valid.');
+    if (!isSafeUrlOrPlaceholder(input.url)) errors.push('url harus URL https yang valid.');
     else if (input.url.length > LIMITS.url) errors.push('url terlalu panjang.');
     else out.url = input.url;
   }
@@ -164,8 +164,7 @@ function validateEmbed(input) {
       else author.name = input.author.name;
       for (const key of ['url', 'icon_url']) {
         if (input.author[key] === undefined) continue;
-        const check = key === 'icon_url' ? isSafeUrlOrPlaceholder : isSafeUrl;
-        if (!check(input.author[key])) errors.push('author.' + key + ' harus URL https.');
+        if (!isSafeUrlOrPlaceholder(input.author[key])) errors.push('author.' + key + ' harus URL https.');
         else author[key] = input.author[key];
       }
       if (Object.keys(author).length) out.author = author;

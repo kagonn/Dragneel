@@ -656,7 +656,8 @@ describe('custom reminder — variables', () => {
     assert.equal(embed.author.name, 'ani');
     assert.equal(embed.fields[0].name, 'ani');
     assert.equal(embed.color, 0x123456, 'nilai non-teks tidak diubah');
-    assert.equal(embed.url, 'https://example.com/{USER}', 'url tidak diinterpolasi');
+    assert.equal(embed.url, 'https://example.com/ani', 'url diinterpolasi bila hasilnya https valid');
+    assert.equal(variables().renderEmbed({ url: '{USER}' }, context).url, undefined, 'url non-https dibuang');
   });
 
   it('documents every variable in the reference', () => {
@@ -2022,5 +2023,32 @@ describe('custom reminder — embed avatar variable', () => {
     }, ctx);
     assert.strictEqual(embed.thumbnail, undefined);
     assert.strictEqual(embed.author.icon_url, undefined);
+  });
+});
+
+describe('custom reminder — variables in all URL fields', () => {
+  it('menerima variabel di url dan author.url', () => {
+    const validate = require('../src/utils/reminderValidate');
+    const vars = require('../src/utils/reminderVariables');
+    const parsed = validate.parseAndValidateEmbed(JSON.stringify({
+      url: 'https://example.com/{USER_ID}',
+      author: { name: '{USER}', url: 'https://example.com/{USER_ID}' },
+    }));
+    assert.ok(parsed.ok, JSON.stringify(parsed.errors));
+    const ctx = vars.createRenderContext({ user: { id: '123', name: 'u' } });
+    const embed = vars.renderEmbed(parsed.value, ctx);
+    assert.strictEqual(embed.url, 'https://example.com/123');
+    assert.strictEqual(embed.author.url, 'https://example.com/123');
+  });
+
+  it('menerima variabel avatar murni di url', () => {
+    const validate = require('../src/utils/reminderValidate');
+    const vars = require('../src/utils/reminderVariables');
+    const avatar = 'https://cdn.discordapp.com/avatars/1/a.png';
+    const parsed = validate.parseAndValidateEmbed(JSON.stringify({ url: '{USER_AVATAR}' }));
+    assert.ok(parsed.ok, JSON.stringify(parsed.errors));
+    const ctx = vars.createRenderContext({ user: { id: '1', avatarUrl: avatar } });
+    const embed = vars.renderEmbed(parsed.value, ctx);
+    assert.strictEqual(embed.url, avatar);
   });
 });
