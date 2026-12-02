@@ -103,6 +103,20 @@ function parseUserArg(arg) {
   return /^\d{17,20}$/.test(text) ? text : null;
 }
 
+// Ambil opsi kode template: `--code KODE`, `-code KODE`, atau `code=KODE`.
+function takeCodeArg(args) {
+  const rest = [];
+  let code = null;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    const eq = /^(?:--?code|code|kode)=(.+)$/i.exec(arg);
+    if (eq) { code = eq[1]; continue; }
+    if (/^(?:--?code|code|kode)$/i.test(arg) && args[i + 1]) { code = args[i + 1]; i += 1; continue; }
+    rest.push(arg);
+  }
+  return { code, args: rest };
+}
+
 function prefixOf(message) {
   return getGuildSettings(message.guildId).prefix || DEFAULT_PREFIX;
 }
@@ -287,11 +301,12 @@ function helpText(prefix) {
     rows,
     '',
     '**Developer**',
-    '`' + prefix + ' r create <KATEGORI> <FORMAT>` — buat template; bot membalas kode template (tanpa tanda hubung)',
+    '`' + prefix + ' r create <KATEGORI> <FORMAT> [--code <KODE>]` — buat template; kode bisa kustom (tanpa tanda hubung)',
     '`' + prefix + ' r give <@user|ID> <KATEGORI> <FORMAT> <isi>` — beri reminder; template dibuat otomatis',
     '`' + prefix + ' r give <@user|ID> <KODE>` — beri reminder dari template yang sudah ada',
     '`' + prefix + ' r delete <ID>` — hapus reminder siapa pun (perlu konfirmasi)',
     '`' + prefix + ' r templates` — daftar kode template',
+    '`' + prefix + ' r template code <LAMA> <BARU>` — ganti kode template (developer)',
     '`' + prefix + ' r awards` / `' + prefix + ' r revoke <KODE>` — kelola claim',
     '',
     '**Server (admin/pemilik)**',
@@ -563,18 +578,19 @@ async function handleMessage(message, deps = {}) {
   // --- developer ---
   if (sub === 'create' || sub === 'buat') {
     if (!dev) { await sendError(message, 'Hanya developer bot yang bisa membuat template.'); return true; }
+    const { code, args: restArgs } = takeCodeArg(args);
     // Terima nama kategori resmi atau nama aksi (`battle`, `hunt`, `pray`).
-    const category = cats.resolveCategoryInput(args[0]);
-    const format = cats.normalizeFormat(args[1]);
+    const category = cats.resolveCategoryInput(restArgs[0]);
+    const format = cats.normalizeFormat(restArgs[1]);
     if (!category || !format) {
-      await sendError(message, 'Format: `' + prefix + ' r create <KATEGORI> <FORMAT>`.\n' +
+      await sendError(message, 'Format: `' + prefix + ' r create <KATEGORI> <FORMAT> [--code <KODE>]`.\n' +
         'Kategori: ' + cats.CATEGORY_KEYS.join(', ') + '\nFormat: ' + cats.FORMAT_KEYS.join(', ') + '\n' +
-        'Contoh: `' + prefix + ' r create battle embed` atau `' + prefix + ' r create PRAY_CURSE NORMAL`.');
+        'Contoh: `' + prefix + ' r create battle embed` atau `' + prefix + ' r create battle embed --code MYCODE`.');
       return true;
     }
     // Tanpa nama/isi: template dibuat kosong dan isinya diatur penerima lewat
     // `r update` / `r embed`. Kalau developer menyertakan isi, tetap dipakai.
-    const rest = args.slice(2).join(' ');
+    const rest = restArgs.slice(2).join(' ');
     const segments = rest.split('|').map(x => x.trim());
     const explicitName = segments[0] || '';
     const templateMessage = segments.length > 1 ? segments[1] : '';
@@ -586,7 +602,13 @@ async function handleMessage(message, deps = {}) {
       if (!result.ok) { await sendError(message, 'Embed ditolak:\n• ' + result.errors.join('\n• ')); return true; }
       embed = result.value;
     }
-    const template = store.createTemplate({ name, message: templateMessage, embed, creatorId: message.author.id, category, format });
+    let template;
+    try {
+      template = store.createTemplate({ name, message: templateMessage, embed, creatorId: message.author.id, category, format, templateId: code });
+    } catch (error) {
+      await sendError(message, error.message);
+      return true;
+    }
     await sendEmbed(message, {
       title: ICON.ok + ' Template Dibuat',
       color: COLOR.ok,
@@ -602,7 +624,32 @@ async function handleMessage(message, deps = {}) {
   }
 
   if (sub === 'templates' || sub === 'template') {
-    if (!dev) { await sendError(message, 'Hanya developer bot yang bisa melihat daftar template.'); return true; }
+    if (!dev) { await sendError(message, 'Hanya developer bot yang bisa mengelola template.'); return true; }
+    const templateAction = (args[0] || '').toLowerCase();
+    if (['code', 'kode'].includes(templateAction)) {
+      const from = args[1];
+      const to = args[2];
+      if (!from || !to) {
+        await sendError(message, 'Format: `' + prefix + ' r template code <KODE_LAMA> <KODE_BARU>`.');
+        return true;
+      }
+      try {
+        const template = store.renameTemplate(from, to, message.author.id);
+        await sendEmbed(message, {
+          title: ICON.ok + ' Kode Template Diubah',
+          color: COLOR.ok,
+          description: '`' + store.normalizeId(from) + '` → `' + template.templateId + '`',
+          fields: [
+            { name: 'Nama', value: template.name, inline: true },
+            { name: 'Kategori', value: cats.categoryLabel(template.category), inline: true },
+            { name: 'Format', value: cats.formatLabel(template.format), inline: true }
+          ]
+        });
+      } catch (error) {
+        await sendError(message, error.message);
+      }
+      return true;
+    }
     const list = store.listTemplates({ includeUnavailable: true });
     if (!list.length) { await sendWarn(message, 'Belum ada template. Buat dengan `' + prefix + ' r create <KATEGORI> <FORMAT>`.', ICON.reminder + ' Belum Ada Template'); return true; }
     const lines = list.map(t => (t.available ? ICON.active : ICON.inactive) + ' `' + t.templateId + '` — **' + t.name + '** • ' + cats.displayNameFor(t.category, t.format) + (t.collectible ? ' • 🏅 ' + t.collectible : ''));
@@ -862,5 +909,5 @@ module.exports = {
   inventoryEmbed, inventoryLine, panelRow, panelBackRow, isPanelNav, panelUser,
   isAdmin, isOwner, canManage, isShareable, shareBlockReason,
   // untuk pengujian
-  parseUserArg, pendingConfirms, CONFIRM_TTL_MS
+  parseUserArg, takeCodeArg, pendingConfirms, CONFIRM_TTL_MS
 };

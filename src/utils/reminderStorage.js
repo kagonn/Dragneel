@@ -308,20 +308,58 @@ function rowToTemplate(row) {
   };
 }
 
-function createTemplate({ name, message, embed = null, collectible = null, metadata = {}, creatorId = null, category = 'PRAY_CURSE', format = 'NORMAL', now = Date.now() }) {
+// Kode kustom: 4–16 huruf/angka. Kalau belum diawali T, tambahkan T agar tetap
+// berada di namespace template (T…) dan tidak bentrok dengan claim (C…).
+function customTemplateId(value) {
+  const raw = normalizeId(value).replace(/[^A-Z0-9]/g, '');
+  if (!raw) return null;
+  const id = raw.startsWith('T') ? raw : 'T' + raw;
+  return isValidTemplateId(id) ? id : null;
+}
+
+function createTemplate({ name, message, embed = null, collectible = null, metadata = {}, creatorId = null, category = 'PRAY_CURSE', format = 'NORMAL', now = Date.now(), templateId = null }) {
   const database = getDb();
-  const templateId = insertWithUniqueId(
-    newTemplateId,
-    id => Boolean(database.prepare('SELECT 1 FROM reminder_templates WHERE template_id = ?').get(id)),
-    id => database.prepare(`
-      INSERT INTO reminder_templates (template_id, name, category, format, message, embed_json, collectible, metadata_json, creator_id, created_at, available)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`).run(
-      id, name, category, format, message, embed ? JSON.stringify(embed) : null, collectible,
-      JSON.stringify(metadata || {}), creatorId, now
-    )
+  const insert = id => database.prepare(`
+    INSERT INTO reminder_templates (template_id, name, category, format, message, embed_json, collectible, metadata_json, creator_id, created_at, available)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`).run(
+    id, name, category, format, message, embed ? JSON.stringify(embed) : null, collectible,
+    JSON.stringify(metadata || {}), creatorId, now
   );
-  addAudit({ action: 'template_create', templateId, actorId: creatorId, detail: { name, category, format }, at: now });
-  return getTemplate(templateId);
+  const isTaken = id => Boolean(database.prepare('SELECT 1 FROM reminder_templates WHERE template_id = ?').get(id));
+  let id;
+  if (templateId) {
+    const custom = customTemplateId(templateId);
+    if (!custom) throw new Error('Kode template tidak valid. Gunakan 4–16 huruf/angka (otomatis diawali T).');
+    if (isTaken(custom)) throw new Error('Kode template ' + custom + ' sudah dipakai.');
+    insert(custom);
+    id = custom;
+  } else {
+    id = insertWithUniqueId(newTemplateId, isTaken, insert);
+  }
+  addAudit({ action: 'template_create', templateId: id, actorId: creatorId, detail: { name, category, format }, at: now });
+  return getTemplate(id);
+}
+
+// Ganti kode template dan ikut memperbarui award/reminder yang menunjuk ke kode lama.
+function renameTemplate(fromId, toId, actorId = null) {
+  const database = getDb();
+  const from = normalizeId(fromId);
+  const to = customTemplateId(toId);
+  if (!to) throw new Error('Kode baru tidak valid. Gunakan 4–16 huruf/angka (otomatis diawali T).');
+  if (!getTemplate(from)) throw new Error('Template ' + from + ' tidak ditemukan.');
+  if (database.prepare('SELECT 1 FROM reminder_templates WHERE template_id = ?').get(to)) throw new Error('Kode ' + to + ' sudah dipakai.');
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    database.prepare('UPDATE reminder_templates SET template_id = ? WHERE template_id = ?').run(to, from);
+    database.prepare('UPDATE reminder_awards SET template_id = ? WHERE template_id = ?').run(to, from);
+    database.prepare('UPDATE reminders SET template_id = ? WHERE template_id = ?').run(to, from);
+    database.exec('COMMIT');
+  } catch (error) {
+    database.exec('ROLLBACK');
+    throw error;
+  }
+  addAudit({ action: 'template_rename', templateId: to, actorId, detail: { from, to } });
+  return getTemplate(to);
 }
 
 function getTemplate(templateId) {
@@ -659,7 +697,7 @@ module.exports = {
   SCHEMA_VERSION, ID_PATTERNS, settingKeyFor,
   getDb, newTemplateId, newClaimId, newReminderId,
   isValidTemplateId, isValidClaimId, isValidReminderId, isValidUserId, normalizeId,
-  createTemplate, getTemplate, listTemplates, setTemplateAvailable,
+  createTemplate, renameTemplate, customTemplateId, getTemplate, listTemplates, setTemplateAvailable,
   createAward, getAward, listAwards, revokeAward, markAwardRedeemed,
   createReminder, getReminder, listRemindersByOwner, listAllActive, updateReminder, transferReminder, deleteReminder,
   setGuildReminderSetting, getGuildReminderSetting, listGuildReminderSettings, deleteGuildReminderSetting,
