@@ -1,6 +1,6 @@
 // Chart perbandingan stat hewan berdasarkan level (rumus OwO yang sudah ada).
-// X = level, Y = stat. Garis melengkung + penanda saat hewan teratas berganti
-// (efek bottleneck). Data diambil dari Animal Dex, fallback ke data OwO.
+// X = level, Y = stat. Garis melengkung + band bottleneck (selisih tertinggi
+// vs terendah) dan penanda level saat selisih mencapai 10%.
 const { createCanvas } = require('@napi-rs/canvas');
 const owoBattle = require('../data/owoBattle');
 
@@ -91,6 +91,12 @@ function resolvePet(name) {
 
 function statAt(coeffs, stat, level) {
   const stats = owoBattle.baseStats(coeffs, level);
+  if (stat === 'pr' || stat === 'mr') {
+    // Tampilkan sebagai persen mitigasi (0–80%), bukan nilai resistance mentah.
+    const res = Number(stats[stat]) || 0;
+    const percent = (res / (100 + res)) * 80;
+    return Math.round(percent * 10) / 10;
+  }
   return Number(stats[stat]) || 0;
 }
 
@@ -157,7 +163,7 @@ function renderPetChart({ series, stat, start, end }) {
   roundRect(ctx, 16, 16, WIDTH - 32, HEIGHT - 32, 18);
   ctx.fill();
 
-  const label = STAT_LABELS[stat] || stat.toUpperCase();
+  const label = (STAT_LABELS[stat] || stat.toUpperCase()) + (['pr', 'mr'].includes(stat) ? ' (%)' : '');
   ctx.fillStyle = '#a6f36b';
   ctx.font = 'bold 24px sans-serif';
   ctx.fillText('Pet Stat Chart', 40, 58);
@@ -196,43 +202,39 @@ function renderPetChart({ series, stat, start, end }) {
   const maxV = Math.max(...values);
   const minV = Math.min(...values);
   const padding = (maxV - minV) * 0.08 || 1;
-  const left = niceMin(minV - padding);
-  const right = niceMax(maxV + padding);
-  const levels = series[0]?.points.length || 1;
+  const top = niceMax(maxV + padding);
+  const bottom = niceMin(minV - padding);
   const baseY = plot.y + plot.h;
-  // X = stat, Y = level (sesuai permintaan: sumbu ditukar).
-  const xForValue = value => plot.x + ((value - left) / Math.max(1, right - left)) * plot.w;
-  const yForIndex = index => baseY - (levels > 1 ? (index / (levels - 1)) * plot.h : 0);
+  const levels = series[0]?.points.length || 1;
+  // X = level, Y = stat.
+  const stepX = levels > 1 ? plot.w / (levels - 1) : 0;
+  const xForIndex = index => plot.x + index * stepX;
+  const yForValue = value => baseY - ((value - bottom) / Math.max(1, top - bottom)) * plot.h;
 
-  // Grid vertikal + label X (nilai stat)
+  // Grid horizontal + label Y (nilai stat)
   ctx.strokeStyle = THEME.grid;
   ctx.lineWidth = 1;
   ctx.font = '12px sans-serif';
   for (let i = 0; i <= 5; i += 1) {
-    const value = left + ((right - left) / 5) * i;
-    const x = xForValue(value);
-    ctx.beginPath();
-    ctx.moveTo(x, plot.y);
-    ctx.lineTo(x, baseY);
-    ctx.stroke();
-    ctx.fillStyle = THEME.muted;
-    ctx.textAlign = 'center';
-    ctx.fillText(Math.round(value).toLocaleString('id-ID'), x, baseY + 24);
-  }
-  ctx.textAlign = 'left';
-
-  // Grid horizontal + label Y (level)
-  const ticks = Math.min(6, levels);
-  for (let i = 0; i < ticks; i += 1) {
-    const index = Math.round((i / Math.max(1, ticks - 1)) * (levels - 1));
-    const y = yForIndex(index);
+    const value = bottom + ((top - bottom) / 5) * i;
+    const y = yForValue(value);
     ctx.beginPath();
     ctx.moveTo(plot.x, y);
     ctx.lineTo(plot.x + plot.w, y);
     ctx.stroke();
     ctx.fillStyle = THEME.muted;
     ctx.textAlign = 'right';
-    ctx.fillText('Lv ' + series[0].points[index].level, plot.x - 10, y + 4);
+    ctx.fillText(Math.round(value).toLocaleString('id-ID'), plot.x - 10, y + 4);
+  }
+  ctx.textAlign = 'left';
+
+  // Label X (level)
+  ctx.fillStyle = THEME.muted;
+  ctx.textAlign = 'center';
+  const ticks = Math.min(6, levels);
+  for (let i = 0; i < ticks; i += 1) {
+    const index = Math.round((i / Math.max(1, ticks - 1)) * (levels - 1));
+    ctx.fillText('Lv ' + series[0].points[index].level, xForIndex(index), baseY + 24);
   }
   ctx.textAlign = 'left';
 
@@ -252,28 +254,28 @@ function renderPetChart({ series, stat, start, end }) {
   if (series.length > 1) {
     ctx.beginPath();
     for (let i = 0; i < levels; i += 1) {
-      const x = xForValue(gaps[i].max);
-      const y = yForIndex(i);
+      const x = xForIndex(i);
+      const y = yForValue(gaps[i].max);
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
-    for (let i = levels - 1; i >= 0; i -= 1) ctx.lineTo(xForValue(gaps[i].min), yForIndex(i));
+    for (let i = levels - 1; i >= 0; i -= 1) ctx.lineTo(xForIndex(i), yForValue(gaps[i].min));
     ctx.closePath();
     ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
     ctx.fill();
 
     const threshold = gaps.findIndex(g => g.pct >= 0.1);
     if (threshold >= 0) {
-      const y = yForIndex(threshold);
+      const x = xForIndex(threshold);
       ctx.strokeStyle = 'rgba(255, 200, 100, 0.55)';
       ctx.setLineDash([6, 4]);
       ctx.beginPath();
-      ctx.moveTo(plot.x, y);
-      ctx.lineTo(plot.x + plot.w, y);
+      ctx.moveTo(x, plot.y);
+      ctx.lineTo(x, baseY);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = '#f3c96b';
       ctx.font = '11px sans-serif';
-      ctx.fillText('Bottleneck Lv ' + series[0].points[threshold].level, plot.x + 4, y - 4);
+      ctx.fillText('Bottleneck Lv ' + series[0].points[threshold].level, x + 4, plot.y + 12);
     }
 
     const last = gaps[gaps.length - 1];
@@ -287,7 +289,7 @@ function renderPetChart({ series, stat, start, end }) {
     );
   }
 
-  // Penanda pergantian pemimpin (bottleneck): garis putus-putus mendatar di
+  // Penanda pergantian pemimpin (bottleneck): garis putus-putus vertikal di
   // level saat hewan dengan stat tertinggi berganti.
   if (series.length > 1) {
     let leader = -1;
@@ -297,17 +299,17 @@ function renderPetChart({ series, stat, start, end }) {
         if (series[s].points[i].value > series[best].points[i].value) best = s;
       }
       if (leader !== -1 && best !== leader) {
-        const y = yForIndex(i);
+        const x = xForIndex(i);
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
         ctx.setLineDash([4, 4]);
         ctx.beginPath();
-        ctx.moveTo(plot.x, y);
-        ctx.lineTo(plot.x + plot.w, y);
+        ctx.moveTo(x, plot.y);
+        ctx.lineTo(x, baseY);
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillStyle = THEME.muted;
         ctx.font = '11px sans-serif';
-        ctx.fillText('Lv ' + series[0].points[i].level, plot.x + 4, y - 4);
+        ctx.fillText('Lv ' + series[0].points[i].level, x + 4, plot.y + 24);
       }
       leader = best;
     }
@@ -315,7 +317,7 @@ function renderPetChart({ series, stat, start, end }) {
 
   // Garis tiap hewan: glow tipis + garis melengkung utama.
   series.forEach(s => {
-    const coords = s.points.map((p, i) => ({ x: xForValue(p.value), y: yForIndex(i) }));
+    const coords = s.points.map((p, i) => ({ x: xForIndex(i), y: yForValue(p.value) }));
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.strokeStyle = s.color + '33';
@@ -328,7 +330,9 @@ function renderPetChart({ series, stat, start, end }) {
     ctx.stroke();
   });
 
-  const formula = owoBattle.formulas?.[stat];
+  const formula = ['pr', 'mr'].includes(stat)
+    ? '(res / (100 + res)) × 80%  •  res = 25 + lvl × ' + stat + 'r × 2'
+    : owoBattle.formulas?.[stat];
   ctx.fillStyle = THEME.muted;
   ctx.font = '12px sans-serif';
   if (formula) ctx.fillText('Rumus: ' + formula, plot.x, HEIGHT - 24);
