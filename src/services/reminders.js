@@ -124,7 +124,7 @@ function prefixOf(message) {
 }
 
 // Bangun konteks variabel dari objek pengguna/guild Discord.
-function contextFor(message, user, guild) {
+function contextFor(message, user, guild, action = null) {
   const settings = getGuildSettings(message.guildId);
   const member = message.member;
   return variables.createRenderContext({
@@ -139,7 +139,8 @@ function contextFor(message, user, guild) {
       avatarUrl: user.displayAvatarURL?.({ size: 256 }) || user.avatarURL?.({ size: 256 }) || null,
       serverAvatarUrl: member?.displayAvatarURL?.({ size: 256 }) || null
     },
-    guild: guild ? { name: guild.name, iconUrl: guild.iconURL?.({ size: 256 }) || null } : null
+    guild: guild ? { name: guild.name, iconUrl: guild.iconURL?.({ size: 256 }) || null } : null,
+    action
   });
 }
 
@@ -444,7 +445,9 @@ async function handleMessage(message, deps = {}) {
     if (!reminder) { await sendError(message, 'Reminder `' + store.normalizeId(args[0]) + '` tidak ditemukan.'); return true; }
     if (!canManage(message, reminder)) { await sendError(message, 'Reminder itu bukan milikmu.'); return true; }
     const user = await message.client.users.fetch(reminder.ownerId).catch(() => null);
-    const context = contextFor(message, user || message.author, message.guild);
+    const action = reminder.category === 'HUNT_BATTLE' ? 'battle'
+      : reminder.category === 'PRAY_CURSE' ? 'pray' : 'lucy';
+    const context = contextFor(message, user || message.author, message.guild, action);
     const embed = reminderEmbed(reminder, context);
     embed.setTitle(embed.data.title || (ICON.info + ' ' + reminder.reminderId + ' — ' + cats.displayNameFor(reminder.category, reminder.format)));
     embed.setFooter({ text: (reminder.active ? ICON.active + ' aktif' : ICON.inactive + ' nonaktif') + ' • ' + (isShareable(reminder) ? ICON.share + ' shareable' : ICON.lock + ' tidak shareable') + ' • ' + reminder.reminderId });

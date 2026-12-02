@@ -291,7 +291,7 @@ async function deliverReminder(client, reminder) {
     durasi: humanDuration(info.waitMs),
     count
   };
-  const context = await deliveryContext(client, guildId, userId, reminder.name);
+  const context = await deliveryContext(client, guildId, userId, reminder.name, action);
   const resolved = reminderResolve.resolveRendered({ guildId, userId, action, legacyVars, context });
 
   // Teks pengingat sudah dirender di layer resolusi (token lama + variabel).
@@ -356,7 +356,7 @@ function neutraliseMentions(text, names = {}) {
 
 // Konteks variabel untuk pengiriman. Data user/guild diambil best-effort; kalau
 // gagal, variabel yang tidak tersedia memakai fallback yang jelas.
-async function deliveryContext(client, guildId, userId, name) {
+async function deliveryContext(client, guildId, userId, name, action = null) {
   let user = null;
   let guild = null;
   try { user = await client.users.fetch(userId); } catch { user = null; }
@@ -375,7 +375,8 @@ async function deliveryContext(client, guildId, userId, name) {
       avatarUrl: user?.displayAvatarURL?.({ size: 256 }) || null,
       serverAvatarUrl: member?.displayAvatarURL?.({ size: 256 }) || null
     },
-    guild: guild ? { name: guild.name, iconUrl: guild.iconURL?.({ size: 256 }) || null } : null
+    guild: guild ? { name: guild.name, iconUrl: guild.iconURL?.({ size: 256 }) || null } : null,
+    action
   });
 }
 

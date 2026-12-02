@@ -2186,3 +2186,24 @@ describe('custom reminder — RESET_IN', () => {
     assert.match(vars.render('{DAILY_IN}', ctx), /lalu/);
   });
 });
+
+describe('custom reminder — GOAL per jenis reminder', () => {
+  it('GOAL_PROGRESS mengikuti aksi reminder (battle/hunt, pray/curse, lucy)', () => {
+    const vars = require('../src/utils/reminderVariables');
+    const { updateGuildSettings } = require('../src/utils/storage');
+    const actions = require('../src/utils/lucyActionStorage');
+    const { dayKey } = require('../src/services/lucyCounter');
+    updateGuildSettings('g', s => ({ ...s, lucyCounter: { ...s.lucyCounter, targetEnabled: true, targetGoal: 100 } }));
+    const day = dayKey(new Date());
+    actions.recordAction({ guildId: 'g', userId: 'u', name: 'U', day, action: 'battle' });
+    actions.recordAction({ guildId: 'g', userId: 'u', name: 'U', day, action: 'pray' });
+    const battle = vars.createRenderContext({ guildId: 'g', user: { id: 'u' }, action: 'battle' });
+    const pray = vars.createRenderContext({ guildId: 'g', user: { id: 'u' }, action: 'pray' });
+    const lucy = vars.createRenderContext({ guildId: 'g', user: { id: 'u' }, action: 'lucy' });
+    assert.strictEqual(vars.render('{GOAL_PROGRESS}', battle), '1');
+    assert.strictEqual(vars.render('{GOAL_PROGRESS}', pray), '1');
+    assert.strictEqual(vars.render('{GOAL_PROGRESS}', lucy), '0');
+    assert.strictEqual(vars.render('{GOAL}', battle), '100');
+    assert.strictEqual(vars.render('{GOAL_PROGRESS_INVERTED}', battle), '99');
+  });
+});
