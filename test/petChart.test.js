@@ -37,3 +37,14 @@ describe('pet chart render', () => {
     assert.match(sent[0].content, /HP/);
   });
 });
+
+describe('pet chart pr/mr percent', () => {
+  it('PR/MR memakai persen mitigasi (0-80%)', () => {
+    const snail = chart.resolvePet('snail');
+    const low = chart.statAt(snail.coeffs, 'pr', 1);
+    const high = chart.statAt(snail.coeffs, 'pr', 100);
+    assert.ok(low >= 0 && low <= 80);
+    assert.ok(high > low);
+    assert.ok(high <= 80);
+  });
+});
