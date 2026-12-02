@@ -2052,3 +2052,32 @@ describe('custom reminder — variables in all URL fields', () => {
     assert.strictEqual(embed.url, avatar);
   });
 });
+
+describe('custom reminder — embed builder keeps icon urls', () => {
+  it('meneruskan icon_url ke footer dan author', () => {
+    const { buildEmbed } = require('../src/utils/reminderResolve');
+    const json = buildEmbed({
+      description: 'x',
+      footer: { text: 'f', icon_url: 'https://cdn.example/f.png' },
+      author: { name: 'a', icon_url: 'https://cdn.example/a.png', url: 'https://example.com' },
+    }).toJSON();
+    assert.strictEqual(json.footer.icon_url, 'https://cdn.example/f.png');
+    assert.strictEqual(json.author.icon_url, 'https://cdn.example/a.png');
+    assert.strictEqual(json.author.url, 'https://example.com');
+  });
+
+  it('render + buildEmbed mempertahankan ikon footer dan avatar author', () => {
+    const { buildEmbed } = require('../src/utils/reminderResolve');
+    const vars = require('../src/utils/reminderVariables');
+    const avatar = 'https://cdn.discordapp.com/avatars/1/a.png';
+    const ctx = vars.createRenderContext({ user: { id: '1', name: 'u', avatarUrl: avatar } });
+    const rendered = vars.renderEmbed({
+      description: 'x',
+      author: { name: '{USER}', icon_url: '{USER_SERVERAVATAR}' },
+      footer: { text: 'f', icon_url: 'https://cdn.example/f.png' },
+    }, ctx);
+    const json = buildEmbed(rendered).toJSON();
+    assert.strictEqual(json.author.icon_url, avatar);
+    assert.strictEqual(json.footer.icon_url, 'https://cdn.example/f.png');
+  });
+});

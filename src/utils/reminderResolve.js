@@ -26,8 +26,21 @@ function buildEmbed(config, fallbackDescription = null) {
   if (config?.title) embed.setTitle(config.title);
   if (config?.color != null) embed.setColor(config.color);
   if (config?.url) embed.setURL(config.url);
-  if (config?.footer) embed.setFooter(config.footer);
-  if (config?.author) embed.setAuthor(config.author);
+  // JSON embed memakai `icon_url` (snake_case), sedangkan discord.js memakai
+  // `iconURL`. Tanpa konversi ini ikon footer/author hilang.
+  if (config?.footer) {
+    const footer = { text: config.footer.text };
+    const icon = config.footer.iconURL || config.footer.icon_url;
+    if (icon) footer.iconURL = icon;
+    embed.setFooter(footer);
+  }
+  if (config?.author) {
+    const author = { name: config.author.name };
+    const icon = config.author.iconURL || config.author.icon_url;
+    if (icon) author.iconURL = icon;
+    if (config.author.url) author.url = config.author.url;
+    embed.setAuthor(author);
+  }
   if (config?.image) embed.setImage(config.image.url);
   if (config?.thumbnail) embed.setThumbnail(config.thumbnail.url);
   if (config?.timestamp) embed.setTimestamp(new Date(config.timestamp));
