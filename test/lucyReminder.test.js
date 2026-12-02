@@ -637,19 +637,17 @@ describe('lucy reminder panel', () => {
     assert.match(text, /Target Battle\/Hunt/);
     assert.match(text, /Target Pray\/Curse/);
     assert.match(text, /`d lucy <jumlah>`/);
+    assert.match(text, /Target Pray\/Curse: \*\*Belum ada Target\*\*/);
   });
 
-  it('mengatur target per kategori lewat d hunt/pray/lucy', async () => {
+  it('mengatur target per user lewat d hunt/pray/lucy', async () => {
     const svc = require('../src/services/lucyReminder');
-    const { getGuildSettings } = require('../src/utils/storage');
+    const store = require('../src/utils/lucyActionStorage');
     for (const [cmd, key] of [['hunt', 'battle'], ['pray', 'pray'], ['lucy', 'lucy']]) {
-      const msg = makeMessage('d ' + cmd + ' 1000', { admin: true });
+      const msg = makeMessage('d ' + cmd + ' 1000');
       assert.equal(await svc.handleMessage(msg), true, cmd);
-      assert.strictEqual(getGuildSettings('guild1').lucyCounter.targetGoals[key], 1000, cmd);
+      assert.strictEqual(store.getUserTarget('user1', key), 1000, cmd);
     }
-    const denied = makeMessage('d hunt 1000');
-    await svc.handleMessage(denied);
-    assert.match(String(denied.replies[0]), /moderator\/admin/i);
   });
 });
 

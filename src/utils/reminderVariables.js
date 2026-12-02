@@ -97,8 +97,8 @@ function goalContext(guildId, userId, now = Date.now(), action = null) {
   if (!guildId) return { available: false };
   const config = getGuildSettings(guildId).lucyCounter || {};
   const act = String(action || 'lucy').toLowerCase();
-  const goals = config.targetGoals || {};
-  const goal = Number(goals[act] || (act === 'lucy' ? config.targetGoal : 0)) || 0;
+  const targetStore = require('./lucyActionStorage');
+  const goal = Number(targetStore.getUserTarget(userId, act)) || 0;
   if (goal <= 0) return { available: false };
   let progress = 0;
   try {
