@@ -2091,3 +2091,24 @@ describe('custom reminder — current WIB time variables', () => {
     assert.match(vars.render('{NOW_DATE}', ctx), /2 Desember 2026/);
   });
 });
+
+describe('custom reminder — custom template code', () => {
+  it('membuat kode kustom dan rename', () => {
+    const store = require('../src/utils/reminderStorage');
+    const created = store.createTemplate({
+      name: 'X', message: 'hi', category: 'PRAY_CURSE', format: 'NORMAL', creatorId: 'u', templateId: 'mycode',
+    });
+    assert.strictEqual(created.templateId, 'TMYCODE');
+    assert.throws(() => store.createTemplate({ name: 'Y', message: 'hi', templateId: 'mycode' }), /sudah dipakai/);
+    const renamed = store.renameTemplate('TMYCODE', 'HALO', 'u');
+    assert.strictEqual(renamed.templateId, 'THALO');
+    assert.strictEqual(store.getTemplate('TMYCODE'), null);
+    assert.strictEqual(store.getTemplate('THALO').name, 'X');
+  });
+
+  it('membaca opsi --code / code=', () => {
+    const reminders = require('../src/services/reminders');
+    assert.deepStrictEqual(reminders.takeCodeArg(['battle', 'embed', '--code', 'mycode']), { code: 'mycode', args: ['battle', 'embed'] });
+    assert.deepStrictEqual(reminders.takeCodeArg(['battle', 'embed', 'code=TSFXFR']), { code: 'TSFXFR', args: ['battle', 'embed'] });
+  });
+});
