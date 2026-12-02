@@ -55,7 +55,7 @@ function makeMessage(content, { guildId = 'guild1', channelId = 'chan1', userId 
     sent,
     replies,
     // Pesan yang benar-benar terlihat semua orang (ephemeral tidak dihitung).
-    get publicSent() { return sent.filter(p => !p.flags); }
+    get publicSent() { return sent.filter(p => !(p.flags & 64)); }
   };
 }
 
@@ -628,7 +628,28 @@ describe('lucy reminder panel', () => {
     const msg = makeMessage('d lreminder');
     assert.equal(await svc.handleMessage(msg), true);
     const payload = msg.replies[0];
-    assert.equal(payload.components.length, 3, 'pray/curse, battle/hunt, lucy');
+    assert.ok(payload.flags & 32768, 'Components V2');
+    const container = payload.components[0].toJSON();
+    const rows = container.components.filter(c => c.type === 1);
+    assert.equal(rows.length, 3, 'pray/curse, battle/hunt, lucy');
+    const text = container.components.filter(c => c.type === 10).map(c => c.content).join('\n');
+    assert.match(text, /Target Lucy/);
+    assert.match(text, /Target Battle\/Hunt/);
+    assert.match(text, /Target Pray\/Curse/);
+    assert.match(text, /`d lucy <jumlah>`/);
+  });
+
+  it('mengatur target per kategori lewat d hunt/pray/lucy', async () => {
+    const svc = require('../src/services/lucyReminder');
+    const { getGuildSettings } = require('../src/utils/storage');
+    for (const [cmd, key] of [['hunt', 'battle'], ['pray', 'pray'], ['lucy', 'lucy']]) {
+      const msg = makeMessage('d ' + cmd + ' 1000', { admin: true });
+      assert.equal(await svc.handleMessage(msg), true, cmd);
+      assert.strictEqual(getGuildSettings('guild1').lucyCounter.targetGoals[key], 1000, cmd);
+    }
+    const denied = makeMessage('d hunt 1000');
+    await svc.handleMessage(denied);
+    assert.match(String(denied.replies[0]), /moderator\/admin/i);
   });
 });
 

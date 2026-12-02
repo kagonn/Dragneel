@@ -2193,7 +2193,7 @@ describe('custom reminder — GOAL per jenis reminder', () => {
     const { updateGuildSettings } = require('../src/utils/storage');
     const actions = require('../src/utils/lucyActionStorage');
     const { dayKey } = require('../src/services/lucyCounter');
-    updateGuildSettings('g', s => ({ ...s, lucyCounter: { ...s.lucyCounter, targetEnabled: true, targetGoal: 100 } }));
+    updateGuildSettings('g', s => ({ ...s, lucyCounter: { ...s.lucyCounter, targetEnabled: true, targetGoal: 100, targetGoals: { lucy: 100, battle: 100, pray: 100 } } }));
     const day = dayKey(new Date());
     actions.recordAction({ guildId: 'g', userId: 'u', name: 'U', day, action: 'battle' });
     actions.recordAction({ guildId: 'g', userId: 'u', name: 'U', day, action: 'pray' });

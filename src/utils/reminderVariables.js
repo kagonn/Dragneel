@@ -96,9 +96,10 @@ function safeIconUrl(value) {
 function goalContext(guildId, userId, now = Date.now(), action = null) {
   if (!guildId) return { available: false };
   const config = getGuildSettings(guildId).lucyCounter || {};
-  const goal = Number(config.targetGoal) || 0;
-  if (!config.targetEnabled || goal <= 0) return { available: false };
   const act = String(action || 'lucy').toLowerCase();
+  const goals = config.targetGoals || {};
+  const goal = Number(goals[act] || (act === 'lucy' ? config.targetGoal : 0)) || 0;
+  if (goal <= 0) return { available: false };
   let progress = 0;
   try {
     if (act === 'lucy') {
