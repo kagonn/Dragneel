@@ -3,6 +3,14 @@
 // vs terendah) dan penanda level saat selisih mencapai 10%.
 const { createCanvas } = require('@napi-rs/canvas');
 const owoBattle = require('../data/owoBattle');
+const staticDex = require('../data/animalRanks.json');
+
+const staticIndex = new Map();
+for (const animal of staticDex.animals || []) {
+  for (const key of [animal.key, animal.emojiName, animal.name]) {
+    if (key) staticIndex.set(String(key).toLowerCase(), animal);
+  }
+}
 
 const STAT_ALIASES = {
   hp: 'hp', health: 'hp',
@@ -75,6 +83,21 @@ function resolvePet(name) {
         wp: Number(dex.stats.wisdom) || 0,
         mag: Number(dex.stats.magic) || 0,
         mr: Number(dex.stats.mr) || 0,
+      },
+    };
+  }
+  const staticHit = staticIndex.get(String(name || '').trim().toLowerCase());
+  if (staticHit && staticHit.stats) {
+    return {
+      name: staticHit.name,
+      source: 'static',
+      coeffs: {
+        hp: Number(staticHit.stats.hp) || 0,
+        att: Number(staticHit.stats.attack) || 0,
+        pr: Number(staticHit.stats.protection) || 0,
+        wp: Number(staticHit.stats.wisdom) || 0,
+        mag: Number(staticHit.stats.magic) || 0,
+        mr: Number(staticHit.stats.mr) || 0,
       },
     };
   }

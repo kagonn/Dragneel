@@ -931,3 +931,16 @@ describe('animal dex — pengumuman HEWAN BARU', () => {
     assert.strictEqual(require('../src/utils/animalDexStorage').getAnimal('cengo').rank, 'cpatreon');
   });
 });
+
+describe('animal dex — resolveAnimal alias', () => {
+  it('mencocokkan satu token alias', () => {
+    const store = require('../src/utils/animalDexStorage');
+    store.upsertAnimal({
+      nameKey: 'deer', name: 'Deer', nickname: null, rank: 'rare', quantity: null,
+      alias: 'Deer, Rusa', points: null, sell: null, sacrifice: null, role: null,
+      weapons: null, rarity: null, imageUrl: null, emojiName: 'ldear', statTokens: {},
+      stats: { hp: 1, attack: 1, protection: 1, wisdom: 1, magic: 1, mr: 1 },
+    });
+    assert.strictEqual(store.resolveAnimal('rusa').name, 'Deer');
+  });
+});
