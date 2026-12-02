@@ -268,7 +268,10 @@ function renderUrl(value, context) {
 function renderEmbed(embed, context) {
   if (!embed || typeof embed !== 'object') return embed;
   const out = { ...embed };
-  // `url` sengaja tidak diinterpolasi: variabel bisa menyisipkan teks ke URL.
+  if (typeof out.url === 'string') {
+    const url = renderUrl(out.url, context);
+    if (url) out.url = url; else delete out.url;
+  }
   for (const key of ['title', 'description']) {
     if (typeof out[key] === 'string') out[key] = render(out[key], context);
   }
@@ -287,6 +290,10 @@ function renderEmbed(embed, context) {
     if (typeof author.icon_url === 'string') {
       const icon = renderUrl(author.icon_url, context);
       if (icon) author.icon_url = icon; else delete author.icon_url;
+    }
+    if (typeof author.url === 'string') {
+      const url = renderUrl(author.url, context);
+      if (url) author.url = url; else delete author.url;
     }
     out.author = author;
   }
