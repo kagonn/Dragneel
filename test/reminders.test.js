@@ -632,10 +632,11 @@ describe('custom reminder — variables', () => {
     assert.equal(variables().render('{GOAL_END}', context), variables().FALLBACK);
   });
 
-  it('reads goal values from the existing Lucy target system when enabled', () => {
+  it('reads goal values from the user Lucy target', () => {
     const { updateGuildSettings, getGuildSettings } = require('../src/utils/storage');
     updateGuildSettings('guild1', s => ({ ...s, lucyCounter: { ...s.lucyCounter, targetEnabled: true, targetGoal: 10 } }));
     const lucyStore = require('../src/utils/lucyCounterStorage');
+    require('../src/utils/lucyActionStorage').setUserTarget('user1', 'lucy', 10);
     const { dayKey, challengeCycleKey } = require('../src/services/lucyCounter');
     const cycle = challengeCycleKey(new Date(), getGuildSettings('guild1').lucyCounter);
     lucyStore.recordLucy({ guildId: 'guild1', userId: 'user1', name: 'Ani', day: dayKey(), cycleKey: cycle, targetActive: true, goal: 10 });
@@ -2190,10 +2191,11 @@ describe('custom reminder — RESET_IN', () => {
 describe('custom reminder — GOAL per jenis reminder', () => {
   it('GOAL_PROGRESS mengikuti aksi reminder (battle/hunt, pray/curse, lucy)', () => {
     const vars = require('../src/utils/reminderVariables');
-    const { updateGuildSettings } = require('../src/utils/storage');
     const actions = require('../src/utils/lucyActionStorage');
     const { dayKey } = require('../src/services/lucyCounter');
-    updateGuildSettings('g', s => ({ ...s, lucyCounter: { ...s.lucyCounter, targetEnabled: true, targetGoal: 100, targetGoals: { lucy: 100, battle: 100, pray: 100 } } }));
+    actions.setUserTarget('u', 'battle', 100);
+    actions.setUserTarget('u', 'pray', 100);
+    actions.setUserTarget('u', 'lucy', 100);
     const day = dayKey(new Date());
     actions.recordAction({ guildId: 'g', userId: 'u', name: 'U', day, action: 'battle' });
     actions.recordAction({ guildId: 'g', userId: 'u', name: 'U', day, action: 'pray' });

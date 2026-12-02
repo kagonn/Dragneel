@@ -87,6 +87,14 @@ function getDb() {
       ping_mode TEXT NOT NULL DEFAULT 'tag',
       PRIMARY KEY (user_id, kind)
     );
+    -- Target pribadi per user per kategori (global lintas server).
+    CREATE TABLE IF NOT EXISTS lucy_user_targets (
+      user_id TEXT NOT NULL,
+      category TEXT NOT NULL,
+      goal INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, category)
+    );
   `);
   return db;
 }
@@ -213,6 +221,26 @@ function getPref(userId, kind, fallback = { enabled: true, pingMode: 'tag' }) {
   return { enabled: Boolean(row.enabled), pingMode: row.ping_mode };
 }
 
+function setUserTarget(userId, category, goal, now = Date.now()) {
+  getDb().prepare(`
+    INSERT INTO lucy_user_targets (user_id, category, goal, updated_at) VALUES (?, ?, ?, ?)
+    ON CONFLICT(user_id, category) DO UPDATE SET goal = excluded.goal, updated_at = excluded.updated_at`)
+    .run(String(userId), String(category), Number(goal) || 0, Number(now));
+}
+
+function getUserTarget(userId, category) {
+  const row = getDb().prepare('SELECT goal FROM lucy_user_targets WHERE user_id = ? AND category = ?')
+    .get(String(userId), String(category));
+  return row ? Number(row.goal) || 0 : 0;
+}
+
+function getUserTargets(userId) {
+  const rows = getDb().prepare('SELECT category, goal FROM lucy_user_targets WHERE user_id = ?').all(String(userId));
+  const out = {};
+  for (const row of rows) out[row.category] = Number(row.goal) || 0;
+  return out;
+}
+
 function setPref(userId, kind, { enabled, pingMode } = {}) {
   const current = getPref(userId, kind);
   const nextEnabled = enabled === undefined ? current.enabled : Boolean(enabled);
@@ -306,6 +334,7 @@ function resetGuild(guildId) {
 module.exports = {
   getDb, recordAction, recordEvent, pruneEvents, userEventsBetween, firstEventAt, getUserName, firstDay,
   getCooldown, setCooldown, clearCooldowns, getPrefs, getPref, setPref,
+  setUserTarget, getUserTarget, getUserTargets,
   topByDay, topByRange, topAllTime, topByRangeAll, topAllTimeAll, userTotal, resetGuild,
   ACTIONS, GROUPS, RETENTION_DAYS
 };

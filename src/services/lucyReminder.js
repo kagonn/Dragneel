@@ -210,9 +210,8 @@ function panelEmbed(guildId, userId, name) {
 // Panel lreminder versi Components V2 + info target per kategori.
 function panelV2(guildId, userId, name, prefix) {
   const prefs = store.getPrefs(userId);
-  const settings = getGuildSettings(guildId);
-  const goals = settings.lucyCounter?.targetGoals || {};
-  const goalValue = key => Number(goals[key] || (key === 'lucy' ? settings.lucyCounter?.targetGoal : 0)) || 0;
+  const goals = store.getUserTargets(userId);
+  const goalValue = key => Number(goals[key]) || 0;
   const goalLine = (label, key, command) => {
     const value = goalValue(key);
     return `${label}: **${value ? value.toLocaleString('id-ID') : 'Belum ada Target'}** — \`${prefix} ${command} <jumlah>\` untuk update`;
@@ -871,17 +870,11 @@ const GOAL_COMMANDS = {
 
 // Target per kategori: `d hunt <jumlah>`, `d pray <jumlah>`, `d lucy <jumlah>`.
 async function handleGoalCommand(message, prefix, command, parts) {
-  if (!isModerator(message)) {
-    await message.reply('Hanya moderator/admin yang bisa mengatur target.');
-    return true;
-  }
   const info = GOAL_COMMANDS[command];
   const raw = parts[1];
   if (raw === undefined) {
-    const settings = getGuildSettings(message.guildId);
-    const goals = settings.lucyCounter?.targetGoals || {};
-    const value = Number(goals[info.key] || (info.key === 'lucy' ? settings.lucyCounter?.targetGoal : 0)) || 0;
-    await message.reply(`Target ${info.label}: **${value ? value.toLocaleString('id-ID') : 'Belum ada Target'}**.\nUbah: \`${prefix} ${command} <jumlah>\`.`);
+    const value = store.getUserTarget(message.author.id, info.key);
+    await message.reply(`Target ${info.label} kamu: **${value ? value.toLocaleString('id-ID') : 'Belum ada Target'}**.\nUbah: \`${prefix} ${command} <jumlah>\`.`);
     return true;
   }
   const amount = Number(String(raw).replace(/[.,]/g, ''));
@@ -889,16 +882,10 @@ async function handleGoalCommand(message, prefix, command, parts) {
     await message.reply(`Jumlah tidak valid. Contoh: \`${prefix} ${command} 1000\`.`);
     return true;
   }
-  updateGuildSettings(message.guildId, s => ({
-    ...s,
-    lucyCounter: {
-      ...s.lucyCounter,
-      targetGoals: { ...(s.lucyCounter?.targetGoals || {}), [info.key]: amount }
-    }
-  }));
+  store.setUserTarget(message.author.id, info.key, amount);
   await message.reply(amount
-    ? `Target ${info.label} diset ke **${amount.toLocaleString('id-ID')}**.`
-    : `Target ${info.label} dihapus.`);
+    ? `Target ${info.label} kamu diset ke **${amount.toLocaleString('id-ID')}**.`
+    : `Target ${info.label} kamu dihapus.`);
   return true;
 }
 
