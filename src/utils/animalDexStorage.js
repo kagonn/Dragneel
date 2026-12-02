@@ -207,7 +207,15 @@ function resolveAnimal(key) {
       ELSE 3 END
     LIMIT 1
   `).get(q, q, q, q, q, q, q);
-  return row ? rowToAnimal(row) : null;
+  if (row) return rowToAnimal(row);
+  // Fallback: cocokkan satu token alias/nickname (mis. alias "Deer, Rusa" → "rusa").
+  const wanted = q.toLowerCase();
+  const hit = listAnimals().find(animal => {
+    const fields = [animal.name, animal.emojiName, animal.alias, animal.nickname];
+    return fields.some(field => typeof field === 'string'
+      && field.toLowerCase().split(/\s*,\s*/).some(token => token === wanted));
+  });
+  return hit || null;
 }
 
 function listAnimals() {

@@ -48,3 +48,13 @@ describe('pet chart pr/mr percent', () => {
     assert.ok(high <= 80);
   });
 });
+
+describe('pet chart static dex fallback', () => {
+  it('mencari hewan dari animalRanks.json (emoji name)', () => {
+    const ldear = chart.resolvePet('ldear');
+    assert.ok(ldear);
+    assert.strictEqual(ldear.source, 'static');
+    assert.strictEqual(ldear.name, 'Ldear');
+    assert.strictEqual(ldear.coeffs.mag, 11);
+  });
+});
