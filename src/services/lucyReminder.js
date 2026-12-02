@@ -13,7 +13,7 @@
 // aksi itu, lalu memasang pengingat. Setelah durasi habis, bot mengirim pesan
 // pengingat. Anggota mengatur cara ping (tag/reply/tanpa keduanya) lewat kotak
 // interaksi `lreminder`.
-const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits, AttachmentBuilder } = require('discord.js');
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits, AttachmentBuilder, ContainerBuilder, TextDisplayBuilder, MessageFlags } = require('discord.js');
 const { commandHelpEmbed } = require('../ui/commandHelp');
 const { getGuildSettings, updateGuildSettings, DEFAULT_PREFIX, matchPrefix } = require('../utils/storage');
 const store = require('../utils/lucyActionStorage');
@@ -207,6 +207,39 @@ function panelEmbed(guildId, userId, name) {
     .setFooter({ text: `Pengaturan pribadi untuk ${name} • berlaku di SEMUA server` });
 }
 
+// Panel lreminder versi Components V2 + info target per kategori.
+function panelV2(guildId, userId, name, prefix) {
+  const prefs = store.getPrefs(userId);
+  const settings = getGuildSettings(guildId);
+  const goals = settings.lucyCounter?.targetGoals || {};
+  const goalValue = key => Number(goals[key] || (key === 'lucy' ? settings.lucyCounter?.targetGoal : 0)) || 0;
+  const goalLine = (label, key, command) => {
+    const value = goalValue(key);
+    return `${label}: **${value ? value.toLocaleString('id-ID') : 'Belum ada Target'}** — \`${prefix} ${command} <jumlah>\` untuk update`;
+  };
+  const lines = Object.entries(KINDS).map(([kind, info]) => {
+    const pref = prefs[kind] || DEFAULT_PREF;
+    const mode = PING_MODES[pref.pingMode] || PING_MODES.tag;
+    return `${info.emoji} **${info.label}** — ${pref.enabled ? 'ON' : 'OFF'} • ping: **${mode}** • tunggu **${humanDuration(info.waitMs)}**`;
+  });
+  const body = [
+    '## 🔔 Pengingat Aksi Lucy',
+    lines.join('\n'),
+    '',
+    '**Target**',
+    goalLine('Target Lucy', 'lucy', 'lucy'),
+    goalLine('Target Battle/Hunt', 'battle', 'hunt'),
+    goalLine('Target Pray/Curse', 'pray', 'pray'),
+    '',
+    'Semua pengingat **OFF** secara default — klik tombol kiri untuk menyalakan. Tombol tengah mengganti cara ping.',
+    `-# Pengaturan pribadi untuk ${name} • berlaku di SEMUA server`
+  ].join('\n');
+  const container = new ContainerBuilder().setAccentColor(0xEB459E);
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(body));
+  container.addActionRowComponents(...panelComponents(guildId, userId));
+  return { components: [container], flags: MessageFlags.IsComponentsV2 };
+}
+
 function panelComponents(guildId, userId) {
   const prefs = store.getPrefs(userId);
   return Object.entries(KINDS).map(([kind]) => kindRow(kind, prefs[kind] || DEFAULT_PREF));
@@ -240,7 +273,8 @@ async function handleComponent(i) {
   }
 
   const name = i.member?.displayName || i.user.username || 'Pemain';
-  await i.update({ embeds: [panelEmbed(guildId, userId, name)], components: panelComponents(guildId, userId) });
+  const prefix = getGuildSettings(guildId).prefix || DEFAULT_PREFIX;
+  await i.update(panelV2(guildId, userId, name, prefix));
   return true;
 }
 
@@ -829,6 +863,45 @@ function helpEmbed(prefix) {
   });
 }
 
+const GOAL_COMMANDS = {
+  hunt: { key: 'battle', label: 'Battle/Hunt' },
+  pray: { key: 'pray', label: 'Pray/Curse' },
+  lucy: { key: 'lucy', label: 'Lucy' },
+};
+
+// Target per kategori: `d hunt <jumlah>`, `d pray <jumlah>`, `d lucy <jumlah>`.
+async function handleGoalCommand(message, prefix, command, parts) {
+  if (!isModerator(message)) {
+    await message.reply('Hanya moderator/admin yang bisa mengatur target.');
+    return true;
+  }
+  const info = GOAL_COMMANDS[command];
+  const raw = parts[1];
+  if (raw === undefined) {
+    const settings = getGuildSettings(message.guildId);
+    const goals = settings.lucyCounter?.targetGoals || {};
+    const value = Number(goals[info.key] || (info.key === 'lucy' ? settings.lucyCounter?.targetGoal : 0)) || 0;
+    await message.reply(`Target ${info.label}: **${value ? value.toLocaleString('id-ID') : 'Belum ada Target'}**.\nUbah: \`${prefix} ${command} <jumlah>\`.`);
+    return true;
+  }
+  const amount = Number(String(raw).replace(/[.,]/g, ''));
+  if (!Number.isSafeInteger(amount) || amount < 0) {
+    await message.reply(`Jumlah tidak valid. Contoh: \`${prefix} ${command} 1000\`.`);
+    return true;
+  }
+  updateGuildSettings(message.guildId, s => ({
+    ...s,
+    lucyCounter: {
+      ...s.lucyCounter,
+      targetGoals: { ...(s.lucyCounter?.targetGoals || {}), [info.key]: amount }
+    }
+  }));
+  await message.reply(amount
+    ? `Target ${info.label} diset ke **${amount.toLocaleString('id-ID')}**.`
+    : `Target ${info.label} dihapus.`);
+  return true;
+}
+
 async function handleCommand(message) {
   if (!message.guildId || message.author?.bot || !message.content) return false;
   const prefix = getGuildSettings(message.guildId).prefix || DEFAULT_PREFIX;
@@ -840,6 +913,7 @@ async function handleCommand(message) {
   // `reminder` sengaja TIDAK di sini: itu milik Custom Reminder (`d r`/`d reminder`).
   // Kalau ikut ditangani di sini, satu pesan `d reminder` membalas dua kali.
   if (['lreminder', 'lrem'].includes(command)) return handleReminderCommand(message, prefix, parts);
+  if (['hunt', 'pray', 'lucy'].includes(command)) return handleGoalCommand(message, prefix, command, parts);
   // `global`/`g` berdiri sendiri = leaderboard lintas server (default Lucy).
   if (['global', 'g'].includes(command)) return handleLeaderboardCommand(message, prefix, parts, { forceGlobal: true });
   if (['top', 't', 'tglobal', 'tall', 'llb', 'llbboard', 'lboard', 'lb', 'leaderboard'].includes(command)) {
@@ -985,8 +1059,7 @@ async function handleReminderCommand(message, prefix, parts) {
 
   if (!sub || sub === 'panel' || sub === 'menu') {
     await message.reply({
-      embeds: [panelEmbed(message.guildId, message.author.id, name)],
-      components: panelComponents(message.guildId, message.author.id),
+      ...panelV2(message.guildId, message.author.id, name, prefix),
       allowedMentions: { parse: [] }
     });
     return true;
@@ -1221,7 +1294,7 @@ module.exports = {
   handleStatsCommand, dailyStats, clockStats, parseStatsTarget, statsBreakdown,
   handleMessage, handleCommand, handleComponent, isReminderNav, helpText, helpSections, helpEmbed,
   handleLeaderboardNav, isLeaderboardNav,
-  panelEmbed, panelComponents, leaderboardView, parseRange, rangeLabel,
+  panelEmbed, panelV2, panelComponents, leaderboardView, parseRange, rangeLabel,
   scheduleReminder, deliverReminder, scheduledCount, renderTemplate, replyTemplate, deliveryContext,
   dayKey, shiftDay, humanDuration, KINDS, PING_MODES, CATEGORIES, DEFAULT_REPLIES,
   DEFAULT_PREF, TRIGGER_KIND_TO_REMINDER, ACTION_LABELS,
