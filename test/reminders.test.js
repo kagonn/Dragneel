@@ -2081,3 +2081,13 @@ describe('custom reminder — embed builder keeps icon urls', () => {
     assert.strictEqual(json.footer.icon_url, 'https://cdn.example/f.png');
   });
 });
+
+describe('custom reminder — current WIB time variables', () => {
+  it('merender NOW_WIB/NOW_TIME/NOW_DATE dalam WIB', () => {
+    const vars = require('../src/utils/reminderVariables');
+    const ctx = vars.createRenderContext({ now: Date.UTC(2026, 11, 1, 23, 55) });
+    assert.match(vars.render('{NOW_WIB}', ctx), /2 Desember 2026 pukul \d{2}[.:]\d{2} WIB/);
+    assert.match(vars.render('{NOW_TIME}', ctx), /^\d{2}[.:]\d{2}$/);
+    assert.match(vars.render('{NOW_DATE}', ctx), /2 Desember 2026/);
+  });
+});
