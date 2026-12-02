@@ -152,6 +152,9 @@ const VARIABLES = {
   DAILY_TOMORROW: { description: 'Timestamp Discord 00:00 WIB besok (khusus content, tidak render di embed)', resolve: c => String(c.time.tomorrow) },
   DAILY_YESTERDAY: { description: 'Timestamp Discord 00:00 WIB kemarin (khusus content, tidak render di embed)', resolve: c => String(c.time.yesterday) },
   TIME: { description: 'Timestamp Discord sekarang (khusus content, tidak render di embed)', resolve: c => String(c.time.now) },
+  NOW_TIME: { description: 'Jam WIB saat ini sebagai teks (aman di embed)', resolve: c => c.time.nowClock },
+  NOW_DATE: { description: 'Tanggal WIB saat ini sebagai teks (aman di embed)', resolve: c => c.time.nowDate },
+  NOW_WIB: { description: 'Tanggal + jam WIB saat ini sebagai teks (aman di embed)', resolve: c => c.time.nowFull },
   DAILY_TIME: { description: 'Jam 00:00 WIB hari ini sebagai teks (aman di embed)', resolve: c => c.time.dailyClock },
   DAILY_DATE: { description: 'Tanggal reset WIB hari ini sebagai teks (aman di embed)', resolve: c => c.time.dailyDate },
   DAILY_FULL: { description: 'Tanggal + jam reset WIB hari ini sebagai teks (aman di embed)', resolve: c => c.time.dailyFull },
@@ -191,8 +194,12 @@ function createRenderContext({ user = {}, guild = null, guildId = null, now = Da
     time: (() => {
       const daily = wibDayStartUnix(0, now);
       const tomorrow = wibDayStartUnix(1, now);
+      const current = Math.floor(now / 1000);
       return {
-        now: Math.floor(now / 1000),
+        now: current,
+        nowClock: wibClock(current),
+        nowDate: wibDate(current),
+        nowFull: wibFull(current),
         daily,
         tomorrow,
         yesterday: wibDayStartUnix(-1, now),
