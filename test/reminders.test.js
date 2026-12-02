@@ -74,15 +74,25 @@ function embedText(embed) {
   return parts.filter(Boolean).join('\n');
 }
 
+function componentText(component) {
+  const data = component?.toJSON?.() || component;
+  if (!data || typeof data !== 'object') return '';
+  const parts = [];
+  if (typeof data.content === 'string') parts.push(data.content);
+  for (const child of data.components || []) parts.push(componentText(child));
+  if (data.accessory) parts.push(componentText(data.accessory));
+  return parts.filter(Boolean).join('\n');
+}
+
+function payloadText(payload) {
+  if (typeof payload === 'string') return payload;
+  const embeds = (payload.embeds || []).map(embedText).join('\n');
+  const components = (payload.components || []).map(componentText).join('\n');
+  return [payload.content || '', embeds, components].filter(Boolean).join('\n');
+}
+
 function textOf(message) {
-  return message.sent
-    .map(payload => {
-      if (typeof payload === 'string') return payload;
-      const embeds = (payload.embeds || []).map(embedText).join('\n');
-      return [payload.content || '', embeds].filter(Boolean).join('\n');
-    })
-    .filter(Boolean)
-    .join('\n');
+  return message.sent.map(payloadText).filter(Boolean).join('\n');
 }
 
 // Teks dari DM (payload embed) untuk assertion.
@@ -463,9 +473,8 @@ describe('custom reminder — customization commands', () => {
     const owner = '111222333444555666';
     const inventory = makeMessage('d r inventory', { userId: owner });
     await svc().handleMessage(inventory);
-    const invEmbed = inventory.sent.at(-1).embeds[0].data;
-    assert.match(invEmbed.description, new RegExp(reminderId));
-    assert.match(invEmbed.description, /Pray\/Curse Reminder \(Normal\)/, 'kategori + format tampil');
+    assert.match(textOf(inventory), new RegExp(reminderId));
+    assert.match(textOf(inventory), /Pray\/Curse Reminder \(Normal\)/, 'kategori + format tampil');
 
     const view = makeMessage('d r view ' + reminderId, { userId: owner });
     await svc().handleMessage(view);
@@ -1041,16 +1050,15 @@ describe('custom reminder — shareable and transfer rules', () => {
   it('shows an empty inventory response', async () => {
     const message = makeMessage('d r inventory', { userId: 'user9' });
     await svc().handleMessage(message);
-    const embed = message.sent.at(-1).embeds[0].data;
-    assert.match(embed.description, /belum punya reminder/);
-    assert.match(embed.title, /Custom Reminders/);
+    assert.match(textOf(message), /belum punya reminder/);
+    assert.match(textOf(message), /Custom Reminders/);
   });
 
   it('lists owned reminder IDs, not template or claim IDs', async () => {
     const { templateId, claimId, reminderId } = await awardAndRedeem();
     const inventory = makeMessage('d r inventory', { userId: '111222333444555666' });
     await svc().handleMessage(inventory);
-    const text = JSON.stringify(inventory.sent.at(-1).embeds[0].data);
+    const text = textOf(inventory);
     assert.match(text, new RegExp(reminderId));
     assert.ok(!text.includes(templateId), 'template ID tidak muncul di inventory');
     assert.equal(reminderId, claimId, 'claim ID sekarang menjadi ID reminder');
@@ -1252,26 +1260,32 @@ describe('custom reminder — revisi: counter off, discohook, panel, create ring
     assert.match(textOf(message), /tidak dikenal/);
   });
 
-  it('menampilkan inventory sebagai embed dengan nama dan avatar pengguna', async () => {
+  it('menampilkan inventory sebagai Components V2 dengan nama dan avatar pengguna', async () => {
     const { reminderId } = await awardAndRedeem();
     const owner = '111222333444555666';
     const message = makeMessage('d r inventory', { userId: owner, name: 'Ani' });
     await svc().handleMessage(message);
-    const embed = message.sent.at(-1).embeds[0].data;
-    assert.match(embed.title, /Custom Reminders/);
-    assert.match(embed.title, /Ani/, 'judul memuat nama pengguna');
-    assert.match(embed.thumbnail.url, /avatars\/111222333444555666/, 'avatar sebagai thumbnail');
-    assert.match(embed.description, new RegExp(reminderId));
-    assert.ok(embed.fields.some(f => /Legenda/.test(f.name)), 'ada legenda');
+    const payload = message.sent.at(-1);
+    assert.ok(payload.flags & 32768, 'Components V2');
+    const container = payload.components[0].toJSON();
+    assert.strictEqual(container.type, 17);
+    const section = container.components.find(c => c.type === 9);
+    const text = section.components.map(c => c.content).join('\n');
+    assert.match(text, /Custom Reminders/);
+    assert.match(text, /Ani/, 'judul memuat nama pengguna');
+    assert.match(section.accessory.media.url, /avatars\/111222333444555666/, 'avatar sebagai thumbnail');
+    assert.match(text, new RegExp(reminderId));
+    assert.match(text, /Legenda/);
   });
 
   it('menyertakan tombol "Cara menggunakan" dan "Variabel" pada panel', async () => {
     const message = makeMessage('d r', { userId: '111222333444555666' });
     await svc().handleMessage(message);
-    const components = message.sent.at(-1).components;
-    const labels = components[0].components.map(c => c.data.label);
+    const container = message.sent.at(-1).components[0].toJSON();
+    const row = container.components.find(c => c.type === 1);
+    const labels = row.components.map(c => c.label);
     assert.deepEqual(labels, ['Cara menggunakan', 'Variabel']);
-    assert.equal(svc().isPanelNav(components[0].components[0].data.custom_id), true);
+    assert.equal(svc().isPanelNav(row.components[0].custom_id), true);
   });
 
   it('menampilkan bantuan dan variabel lewat tombol, lalu kembali ke inventory', async () => {
@@ -1291,21 +1305,24 @@ describe('custom reminder — revisi: counter off, discohook, panel, create ring
 
     const help = makeInteraction(`rempanel:help:${owner}`);
     assert.equal(await svcMod.handleComponent(help), true);
-    const helpText = help.updates[0].embeds[0].data.description;
+    const helpText = componentText(help.updates[0].components[0]);
     for (const cmd of ['redeem', 'view', 'send', 'update', 'embed', 'media', 'enable', 'disable']) {
       assert.match(helpText, new RegExp(cmd), 'bantuan memuat ' + cmd);
     }
-    assert.ok(help.updates[0].components[0].components[0].data.custom_id.includes(':back:'), 'ada tombol kembali');
+    const helpRow = help.updates[0].components[0].toJSON().components.find(c => c.type === 1);
+    assert.ok(helpRow.components[0].custom_id.includes(':back:'), 'ada tombol kembali');
 
     const vars = makeInteraction(`rempanel:vars:${owner}`);
     assert.equal(await svcMod.handleComponent(vars), true);
-    assert.match(vars.updates[0].embeds[0].data.description, /\{USER\}/);
-    assert.match(vars.updates[0].embeds[0].data.description, /\{DAILY_TOMORROW\}/);
+    const varsText = componentText(vars.updates[0].components[0]);
+    assert.match(varsText, /\{USER\}/);
+    assert.match(varsText, /\{DAILY_TOMORROW\}/);
 
     const back = makeInteraction(`rempanel:back:${owner}`);
     assert.equal(await svcMod.handleComponent(back), true);
-    assert.match(back.updates[0].embeds[0].data.title, /Custom Reminders/);
-    assert.ok(back.updates[0].components[0].components[0].data.custom_id.includes(':help:'), 'tombol panel kembali');
+    assert.match(componentText(back.updates[0].components[0]), /Custom Reminders/);
+    const backRow = back.updates[0].components[0].toJSON().components.find(c => c.type === 1);
+    assert.ok(backRow.components[0].custom_id.includes(':help:'), 'tombol panel kembali');
 
     assert.equal(await svcMod.handleComponent({ customId: 'lain:1' }), false, 'abaikan tombol asing');
   });
@@ -1315,7 +1332,7 @@ describe('custom reminder — revisi: counter off, discohook, panel, create ring
     const other = '999888777666555444';
     const message = makeMessage('d r', { userId: owner });
     await svc().handleMessage(message);
-    const helpId = message.sent.at(-1).components[0].components[0].data.custom_id;
+    const helpId = message.sent.at(-1).components[0].toJSON().components.find(c => c.type === 1).components[0].custom_id;
 
     const replies = [];
     const updates = [];
@@ -1363,7 +1380,7 @@ describe('custom reminder — revisi: counter off, discohook, panel, create ring
     assert.match(textOf(message), /battle embed/, 'contoh yang diminta user ada');
   });
 
-  it('semua balasan reminder dikirim sebagai embed', async () => {
+  it('balasan reminder memakai embed atau Components V2', async () => {
     const cases = [
       ['d r', { userId: 'u1' }],
       ['d r view R-AAAAA', { userId: 'u1' }],
@@ -1376,7 +1393,10 @@ describe('custom reminder — revisi: counter off, discohook, panel, create ring
       const message = makeMessage(content, opts);
       await svc().handleMessage(message);
       const last = message.sent.at(-1);
-      assert.ok(last && Array.isArray(last.embeds) && last.embeds.length === 1, content + ' harus berupa embed');
+      const isV2 = Boolean(last?.flags & 32768);
+      const isEmbed = Array.isArray(last?.embeds) && last.embeds.length === 1;
+      assert.ok(isV2 || isEmbed, content + ' harus embed atau Components V2');
+      if (isV2) assert.ok(last.components?.length, content + ' V2 punya komponen');
     }
   });
 });
@@ -1751,7 +1771,7 @@ describe('custom reminder — aturan berbagi per format', () => {
     await svc().handleMessage(makeMessage('d r redeem ' + idOf(give, 'C'), { userId: OWNER }));
     const inventory = makeMessage('d r inventory', { userId: OWNER });
     await svc().handleMessage(inventory);
-    const text = JSON.stringify(inventory.sent.at(-1).embeds[0].data);
+    const text = textOf(inventory);
     assert.match(text, /Tidak shareable/, 'legend menjelaskan tidak shareable');
     assert.match(text, /🔒/, 'baris reminder Embed ditandai gembok');
   });
@@ -2138,5 +2158,22 @@ describe('custom reminder — rename owned reminder code', () => {
 
     const other = store.createReminder({ ownerId: 'u2', templateId: 'TXXXX', message: 'yo' });
     assert.throws(() => store.renameReminder(other.reminderId, 'CMYCODE'), /sudah dipakai/);
+  });
+});
+
+describe('custom reminder — panel Components V2', () => {
+  it('inventoryPanel memakai Components V2 dan accent tema Dragneel', () => {
+    const svc = require('../src/services/reminders');
+    const payload = svc.inventoryPanel(
+      { guildId: 'g', author: { id: 'u' } },
+      { displayName: 'X', avatarUrl: 'https://cdn.example/a.png' },
+      [],
+      'u',
+    );
+    assert.ok(payload.flags & 32768, 'flag IsComponentsV2');
+    const json = payload.components[0].toJSON();
+    assert.strictEqual(json.type, 17, 'container');
+    assert.strictEqual(json.accent_color, 0xEB459E, 'warna tema');
+    assert.ok(JSON.stringify(json).includes('Custom Reminders'));
   });
 });

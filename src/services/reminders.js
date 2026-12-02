@@ -20,7 +20,7 @@ const variables = require('../utils/reminderVariables');
 const cats = require('../utils/reminderCategories');
 const resolver = require('../utils/reminderResolve');
 const { isDeveloper } = require('../commands/prefix');
-const { PermissionFlagsBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } = require('discord.js');
+const { PermissionFlagsBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ContainerBuilder, TextDisplayBuilder, SectionBuilder, ThumbnailBuilder } = require('discord.js');
 
 // Konfirmasi tindakan destruktif/transfer. Disimpan di memori karena hanya
 // berlaku singkat; yang penting (kepemilikan) tetap di SQLite.
@@ -34,6 +34,8 @@ const PANEL_PREFIX = 'rempanel';
 
 // Palet warna dan ikon agar semua balasan seragam dan mudah dipindai.
 const COLOR = { info: 0x5865F2, ok: 0x57F287, warn: 0xFEE75C, error: 0xED4245, panel: 0xEB459E };
+// Warna tema Dragneel (sama dengan embed Donasi Dragneel).
+const THEME_COLOR = COLOR.panel;
 const ICON = {
   ok: '✅', error: '❌', warn: '⚠️', info: 'ℹ️',
   active: '🟢', inactive: '⚪', share: '🎉', lock: '🔒',
@@ -192,6 +194,28 @@ function inventoryEmbed(message, user, list) {
   return embed;
 }
 
+// Panel inventory versi Components V2 (Container + Section + tombol), memakai
+// warna tema Dragneel.
+function inventoryPanel(message, user, list, ownerId = message.author?.id || message.user?.id) {
+  const container = new ContainerBuilder().setAccentColor(THEME_COLOR);
+  const heading = '## 🐉 Custom Reminders — ' + user.displayName;
+  const body = list.length
+    ? list.map(inventoryLine).join('\n') + '\n\n**Legenda**\n' + INVENTORY_LEGEND
+    : 'Kamu belum punya reminder.\nKlaim award dari developer dengan `' + prefixOf(message) + ' r redeem <KODE>`.';
+  const section = new SectionBuilder().addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(heading + '\n' + body)
+  );
+  if (user.avatarUrl) section.setThumbnailAccessory(new ThumbnailBuilder().setURL(user.avatarUrl));
+  container.addSectionComponents(section);
+  if (list.length) {
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      '-# ' + list.length + ' reminder • pakai tombol di bawah untuk bantuan & variabel'
+    ));
+  }
+  container.addActionRowComponents(panelRow(ownerId));
+  return { components: [container], flags: MessageFlags.IsComponentsV2 };
+}
+
 // Tombol panel menyertakan pemiliknya. Tanpa ini user lain bisa menekan
 // tombol pada panel orang lain dan melihat inventory miliknya sendiri.
 function panelId(action, ownerId) {
@@ -336,6 +360,25 @@ function variablesEmbed() {
     .setDescription(variablesText() + '\n\nContoh timestamp relatif:\n`Halo {USER}, reset <t:{DAILY_TOMORROW}:R>`');
 }
 
+function usagePanel(prefix, ownerId) {
+  const container = new ContainerBuilder().setAccentColor(THEME_COLOR);
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+    '## ' + ICON.help + ' Cara Menggunakan Custom Reminder\n' + helpText(prefix)
+  ));
+  container.addActionRowComponents(panelBackRow(ownerId));
+  return { components: [container], flags: MessageFlags.IsComponentsV2 };
+}
+
+function variablesPanel(ownerId) {
+  const container = new ContainerBuilder().setAccentColor(THEME_COLOR);
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+    '## ' + ICON.variable + ' Variabel yang Tersedia\n' + variablesText()
+    + '\n\nContoh timestamp relatif:\n`Halo {USER}, reset <t:{DAILY_TOMORROW}:R>`'
+  ));
+  container.addActionRowComponents(panelBackRow(ownerId));
+  return { components: [container], flags: MessageFlags.IsComponentsV2 };
+}
+
 // Handler utama. Mengembalikan true bila pesan ini adalah perintah reminder.
 async function handleMessage(message, deps = {}) {
   if (!message?.guildId || message.author?.bot || !message.content) return false;
@@ -367,7 +410,7 @@ async function handleMessage(message, deps = {}) {
     const user = await panelUser(message);
     const activeOnly = sub === 'active' || sub === 'aktif';
     const list = store.listRemindersByOwner(message.author.id, activeOnly ? { activeOnly: true } : undefined);
-    await send(message, { embeds: [inventoryEmbed(message, user, list)], components: [panelRow(message.author.id)] });
+    await send(message, inventoryPanel(message, user, list, message.author.id));
     return true;
   }
 
@@ -809,16 +852,16 @@ async function handleComponent(i) {
   }
   const user = await panelUser(i);
   if (nav.action === 'help') {
-    await i.update({ embeds: [usageEmbed(prefixOf(i))], components: [panelBackRow(nav.ownerId)] });
+    await i.update(usagePanel(prefixOf(i), nav.ownerId));
     return true;
   }
   if (nav.action === 'vars') {
-    await i.update({ embeds: [variablesEmbed()], components: [panelBackRow(nav.ownerId)] });
+    await i.update(variablesPanel(nav.ownerId));
     return true;
   }
   if (nav.action === 'back') {
     const list = store.listRemindersByOwner(nav.ownerId);
-    await i.update({ embeds: [inventoryEmbed(i, user, list)], components: [panelRow(nav.ownerId)] });
+    await i.update(inventoryPanel(i, user, list, nav.ownerId));
     return true;
   }
   return false;
@@ -935,7 +978,8 @@ async function onGiveawayWinner({ client, guildId, giveawayId, winnerId, templat
 module.exports = {
   handleMessage, handleComponent, awardReminder, redeemAward, onGiveawayWinner,
   helpText, variablesText, usageEmbed, variablesEmbed, reminderEmbed, contextFor, dmAward,
-  inventoryEmbed, inventoryLine, panelRow, panelBackRow, isPanelNav, panelUser,
+  inventoryEmbed, inventoryPanel, inventoryLine, panelRow, panelBackRow, isPanelNav, panelUser,
+  usagePanel, variablesPanel,
   isAdmin, isOwner, canManage, isShareable, shareBlockReason,
   // untuk pengujian
   parseUserArg, takeCodeArg, pendingConfirms, CONFIRM_TTL_MS
