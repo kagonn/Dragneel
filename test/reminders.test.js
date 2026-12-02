@@ -1993,3 +1993,34 @@ describe('custom reminder — user argument', () => {
     assert.strictEqual(reminders.parseUserArg('bukan-id'), null);
   });
 });
+
+describe('custom reminder — embed avatar variable', () => {
+  it('menerima {USER_AVATAR} di icon/thumbnail dan merendernya', () => {
+    const validate = require('../src/utils/reminderValidate');
+    const vars = require('../src/utils/reminderVariables');
+    const parsed = validate.parseAndValidateEmbed(JSON.stringify({
+      title: 'Halo {USER}',
+      thumbnail: { url: '{USER_AVATAR}' },
+      author: { name: '{USER}', icon_url: '{USER_AVATAR}' },
+      footer: { text: '{USER}', icon_url: '{USER_AVATAR}' },
+    }));
+    assert.ok(parsed.ok, JSON.stringify(parsed.errors));
+    const avatar = 'https://cdn.discordapp.com/avatars/1/a.png';
+    const ctx = vars.createRenderContext({ user: { id: '1', name: 'u', avatarUrl: avatar } });
+    const embed = vars.renderEmbed(parsed.value, ctx);
+    assert.strictEqual(embed.thumbnail.url, avatar);
+    assert.strictEqual(embed.author.icon_url, avatar);
+    assert.strictEqual(embed.footer.icon_url, avatar);
+  });
+
+  it('membuang URL ikon yang tidak valid setelah render', () => {
+    const vars = require('../src/utils/reminderVariables');
+    const ctx = vars.createRenderContext({ user: { id: '1' } });
+    const embed = vars.renderEmbed({
+      thumbnail: { url: '{USER_AVATAR}' },
+      author: { name: 'x', icon_url: '{USER_AVATAR}' },
+    }, ctx);
+    assert.strictEqual(embed.thumbnail, undefined);
+    assert.strictEqual(embed.author.icon_url, undefined);
+  });
+});

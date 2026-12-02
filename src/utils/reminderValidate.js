@@ -28,6 +28,15 @@ function isSafeUrl(value) {
   } catch { return false; }
 }
 
+// URL ikon/gambar boleh berisi variabel (mis. {USER_AVATAR}); nilainya baru
+// diinterpolasi saat kirim. Link biasa (url) tetap harus URL https langsung.
+const VARIABLE_URL_RE = /^https?:\/\/\S*\{[A-Z_]+\}\S*$|^\{[A-Z_]+\}$/;
+function isSafeUrlOrPlaceholder(value) {
+  if (typeof value !== 'string' || !value.trim()) return false;
+  const text = value.trim();
+  return isSafeUrl(text) || VARIABLE_URL_RE.test(text);
+}
+
 function fail(errors) { return { ok: false, errors, value: null }; }
 function pass(value) { return { ok: true, errors: [], value }; }
 
@@ -139,7 +148,7 @@ function validateEmbed(input) {
       else if (input.footer.text.length > LIMITS.footerText) errors.push('footer.text melebihi ' + LIMITS.footerText + ' karakter.');
       else footer.text = input.footer.text;
       if (input.footer.icon_url !== undefined) {
-        if (!isSafeUrl(input.footer.icon_url)) errors.push('footer.icon_url harus URL https.');
+        if (!isSafeUrlOrPlaceholder(input.footer.icon_url)) errors.push('footer.icon_url harus URL https.');
         else footer.icon_url = input.footer.icon_url;
       }
       if (Object.keys(footer).length) out.footer = footer;
@@ -155,7 +164,8 @@ function validateEmbed(input) {
       else author.name = input.author.name;
       for (const key of ['url', 'icon_url']) {
         if (input.author[key] === undefined) continue;
-        if (!isSafeUrl(input.author[key])) errors.push('author.' + key + ' harus URL https.');
+        const check = key === 'icon_url' ? isSafeUrlOrPlaceholder : isSafeUrl;
+        if (!check(input.author[key])) errors.push('author.' + key + ' harus URL https.');
         else author[key] = input.author[key];
       }
       if (Object.keys(author).length) out.author = author;
@@ -164,7 +174,7 @@ function validateEmbed(input) {
 
   for (const key of ['image', 'thumbnail']) {
     if (input[key] === undefined) continue;
-    if (!input[key] || typeof input[key] !== 'object' || !isSafeUrl(input[key].url)) {
+    if (!input[key] || typeof input[key] !== 'object' || !isSafeUrlOrPlaceholder(input[key].url)) {
       errors.push(key + '.url harus URL https yang valid.');
     } else out[key] = { url: input[key].url };
   }
