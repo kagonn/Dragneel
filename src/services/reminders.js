@@ -287,6 +287,7 @@ function userCommandList(prefix) {
     { cmd: prefix + ' r send <@user|ID> <ID>', desc: 'Bagikan reminder Normal ke user lain (perlu konfirmasi).' },
     { cmd: prefix + ' r update <ID> <pesan>', desc: 'Ubah pesan biasa reminder.' },
     { cmd: prefix + ' r embed <ID> <JSON>', desc: 'Atur embed (JSON hasil salin dari discohook juga diterima).' },
+    { cmd: prefix + ' r code <LAMA> <BARU>', desc: 'Ganti kode reminder milikmu (aktif/nonaktif).' },
     { cmd: prefix + ' r media <URL>', desc: 'Ambil URL media dari Tenor atau Klipy.' },
     { cmd: prefix + ' r enable <KODE>', desc: 'Nyalakan satu reminder.' },
     { cmd: prefix + ' r disable <ID>', desc: 'Matikan satu reminder (otomatis kembali ke default server).' }
@@ -467,6 +468,34 @@ async function handleMessage(message, deps = {}) {
         color: COLOR.warn,
         description: '`' + store.normalizeId(id) + '` dimatikan.\nOtomatis kembali ke **default server** untuk aksi ini; kalau server belum mengatur, dipakai bawaan bot.'
       });
+    }
+    return true;
+  }
+
+  // --- code / rename (kode reminder milik user) ---
+  if (sub === 'code' || sub === 'kode' || sub === 'rename' || sub === 'ganti') {
+    const id = args[0];
+    const newCode = args[1];
+    if (!store.isValidReminderId(id) || !newCode) {
+      await sendError(message, 'Format: `' + prefix + ' r code <KODE_LAMA> <KODE_BARU>`.\nContoh: `' + prefix + ' r code CXXXX MYCODE`.');
+      return true;
+    }
+    const reminder = store.getReminder(id);
+    if (!reminder) { await sendError(message, 'Reminder tidak ditemukan.'); return true; }
+    if (!isOwner(message, reminder)) { await sendError(message, 'Kamu hanya bisa mengubah kode reminder milikmu sendiri.'); return true; }
+    try {
+      const renamed = store.renameReminder(id, newCode, message.author.id);
+      await sendEmbed(message, {
+        title: ICON.ok + ' Kode Reminder Diubah',
+        color: COLOR.ok,
+        description: '`' + store.normalizeId(id) + '` → `' + renamed.reminderId + '`',
+        fields: [
+          { name: 'Status', value: renamed.active ? ICON.active + ' aktif' : ICON.inactive + ' nonaktif', inline: true },
+          { name: 'Kategori', value: cats.categoryLabel(renamed.category), inline: true }
+        ]
+      });
+    } catch (error) {
+      await sendError(message, error.message);
     }
     return true;
   }
